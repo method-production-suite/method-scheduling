@@ -111,6 +111,7 @@ pub const FILE: &[Entry] = &[
     SEP,
     item("file.export", "Export\u{2026}", "mod+e"),
     plain("file.export_budget", "Export for Budget\u{2026}"),
+    plain("file.export_calendar", "Export Calendar\u{2026}"),
     SEP,
     item("file.print", "Print\u{2026}", "mod+p"),
     plain("file.save_pdf", "Save as PDF\u{2026}"),

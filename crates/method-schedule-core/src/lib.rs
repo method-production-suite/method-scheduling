@@ -27,6 +27,7 @@ pub mod rest;
 pub mod revise;
 pub mod sample;
 pub mod setup;
+pub mod shoot_calendar;
 pub mod solar;
 pub mod timeline;
 

@@ -41,6 +41,7 @@ pub(super) const COMMANDS: &[&str] = &[
     "export_layouts",
     "export_report",
     "export_budget",
+    "export_calendar",
     "export_call_sheet",
     "export_drift",
     "revise_pick",
@@ -68,6 +69,7 @@ pub(super) const READS: &[&str] = &[
     "export_layouts",
     "export_report",
     "export_budget",
+    "export_calendar",
     "export_call_sheet",
     "export_drift",
     "element_image",
@@ -536,6 +538,12 @@ impl Host {
                     let d = files::budget_download(&state.lock(), r.sub_board)?;
                     reply(Ok(Downloads::one(d.name, d.bytes)))
                 }
+                "export_calendar" => {
+                    let r: SubArg = args(command, a)?;
+                    let state = need()?;
+                    let d = files::calendar_download(&state.lock(), r.sub_board)?;
+                    reply(Ok(Downloads::one(d.name, d.bytes)))
+                }
                 "export_call_sheet" => {
                     let r: CallSheetArgs = args(command, a)?;
                     let state = need()?;
@@ -856,6 +864,14 @@ mod tests {
         assert_eq!(&bytes[..2], b"PK", "a workbook is a zip");
         let budget = h.dispatch("export_budget", &json!({ "sub_board": sub }));
         assert!(budget.is_ok() || budget.unwrap_err().message().contains("start date"));
+        let cal = h.dispatch("export_calendar", &json!({ "sub_board": sub }));
+        match cal {
+            Ok(x) => assert!(x["downloads"][0]["name"]
+                .as_str()
+                .unwrap()
+                .ends_with("Shoot Days.ics")),
+            Err(e) => assert!(e.message().contains("start date")),
+        }
         let cs = h
             .dispatch(
                 "export_call_sheet",

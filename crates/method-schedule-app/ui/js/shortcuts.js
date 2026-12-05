@@ -55,6 +55,7 @@ export const SHORTCUTS = [
   { id: 'file.review_conflicts', label: 'Review the conflicts merges settled, kept with the file', scope: 'menu' },
   { id: 'file.export', label: 'Export a report as a spreadsheet (.xlsx) or CSV', keys: 'mod+e', scope: 'app' },
   { id: 'file.export_budget', label: 'Export the day counts for a budget', scope: 'menu' },
+  { id: 'file.export_calendar', label: 'Export the shoot days and call times as a calendar (.ics)', scope: 'menu' },
   { id: 'file.print', label: 'Print the board (Board tab) or the report on the Reports tab', keys: 'mod+p', scope: 'app' },
   { id: 'file.save_pdf', label: 'Save the board (Board tab) or the report on the Reports tab as a PDF', scope: 'menu' },
   { id: 'file.close', label: 'Close this window (asks about unsaved changes)', keys: 'mod+w', scope: 'app' },

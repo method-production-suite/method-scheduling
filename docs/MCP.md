@@ -155,11 +155,11 @@ it has already been written.
 
 ## Tools
 
-79 tools; `--read-only` keeps the 22 that read.
+80 tools; `--read-only` keeps the 23 that read.
 
 | Group | Tools |
 |---|---|
-| Reading | `list_schedules`, `read_schedule`, `get_sheet`, `list_elements`, `days`, `dood`, `one_line`, `budget_exchange`, `check`, `diff`, `explain` |
+| Reading | `list_schedules`, `read_schedule`, `get_sheet`, `list_elements`, `days`, `dood`, `one_line`, `budget_exchange`, `calendar_ics`, `check`, `diff`, `explain` |
 | Find and conflicts | `find`, `conflicts` (read), `replace` (writes) |
 | Files and scripts | `new_schedule`, `import_script` |
 | Breakdown | `new_sheet`, `delete_sheet`, `set_sheet_fields`, `merge_sheets`, `duplicate_sheet`, `tag_element`, `untag_element`, `set_quantity` |
@@ -261,6 +261,14 @@ stable `day` to `text` columns (decision 103).
 exchange file exactly as `method-schedule budget` writes it (docs/EXCHANGE.md), as JSON.
 `generated` is the date to stamp it with; left out, the file has no `generated` field, so
 the result depends on the schedule alone.
+
+**`calendar_ics`** `{path, board?, sub_board?}`: `ics`, the sub-board's dated shoot days as
+an iCalendar file, as `method-schedule ics` writes it, and `days`, how many events it has.
+One event a day from the company call to the wrap, or all day when the day has no call
+time. Times are in UTC when one of the day's locations is on the map (its offset on that
+date, typed periods first), and floating otherwise. Each event's `UID` is the title, the
+board and sub-board ids and the day's number, so a later export moves the days in a
+calendar instead of adding them again. `DTSTAMP` is the time of the call.
 
 **`check`** `{path}`: `ok`, `problem` (why the file doesn't read or doesn't hang together,
 or null) and `canonical`. Unlike the other tools, a file that fails is a result, not an

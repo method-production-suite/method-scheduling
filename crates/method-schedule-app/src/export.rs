@@ -132,6 +132,31 @@ pub async fn export_report<R: Runtime>(
     )
 }
 
+/// Export Calendar: the sub-board's shoot days as an `.ics` file, where a Save dialog says.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn export_calendar<R: Runtime>(
+    window: WebviewWindow<R>,
+    state: Doc,
+    sub_board: u32,
+) -> CmdResult<ExportOutcome> {
+    let (d, dir, open) = {
+        let s = state.lock();
+        let d = method_schedule_session::commands::files::calendar_download(&s, sub_board)?;
+        let (dir, _, open) = place(&s);
+        (d, dir, open)
+    };
+    save_dialog(
+        &window,
+        "Export calendar",
+        "Calendar file",
+        "ics",
+        d.name,
+        dir,
+        open.as_deref(),
+        &d.bytes,
+    )
+}
+
 /// Export for Budget: the exchange file (docs/EXCHANGE.md) with today's date and the
 /// schedule's hash, where a Save dialog says.
 #[tauri::command(rename_all = "snake_case")]

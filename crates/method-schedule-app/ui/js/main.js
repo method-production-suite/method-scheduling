@@ -27,7 +27,7 @@ import { settingsDialog } from './settings.js';
 import { createElements } from './elements.js';
 import { createCalendar } from './calendar.js';
 import { createReports, EXPORTABLE } from './reports.js';
-import { exportReport, exportBudget } from './export.js';
+import { exportReport, exportBudget, exportCalendar } from './export.js';
 import { whatChanged, mergeChanges, reviewConflicts, initMergeWaiting, resumeMerge } from './diffmerge.js';
 import { createFind } from './find.js';
 import { createConflicts } from './conflicts.js';
@@ -1980,6 +1980,7 @@ const COMMANDS = {
   'file.import_script': () => apply(invoke('import_script')),
   'file.export': () => exportReport(state.tab === 'reports' ? EXPORTABLE[reports.kind()] || null : null, say, state.subBoard, whereText()),
   'file.export_budget': () => exportBudget(say, state.subBoard),
+  'file.export_calendar': () => exportCalendar(say, state.subBoard),
   'file.print': () => printReport(false),
   'file.save_pdf': () => printReport(true),
   'file.what_changed': () => whatChanged('file', say, null, (h) => goToHit(h, { keepFocus: false })),

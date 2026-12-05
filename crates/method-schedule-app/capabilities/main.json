@@ -122,6 +122,7 @@
     "allow-print-report",
     "allow-export-report",
     "allow-export-budget",
+    "allow-export-calendar",
     "allow-what-changed",
     "allow-merge-pick-file",
     "allow-merge-preview",

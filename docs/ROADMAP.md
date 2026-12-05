@@ -281,12 +281,16 @@ department's call for one day only, set in the Day Timeline (D243, 2026-11-04). 
 by a lunar calendar or a decree: a location's periods of its own offset, typed from the
 year's announcement (D244, 2026-11-05).
 
+Done: shoot days to a calendar (D250, 2026-12-05). File > Export Calendar, `method-schedule ics`
+and the MCP's `calendar_ics` write one event per dated shoot day from call to wrap, in UTC where
+the location is on the map, through `method-ical` from `method-libs`.
+
 Next, with shared code from craft-libs (SUITE-STANDARDS.md section 9, 2026-12-05). Schedule
 is a Tauri app, so only crates with no egui, `craft-host` or `craft-ui` underneath:
 
 | Item | Size | Refs |
 |---|---|---|
-| **Shoot days to a calendar** (.ics): File > Export > Calendar writes one event per shoot day with the company call, the shoot location and its address, the day's scenes in brief, and each location's own offset (D244), so a phone or desktop calendar shows the day at its local time. Optionally one file per person with their own call and wrap (D231). Writes through `craft-ical`, once MOrg has copied it into `method-libs`; the CLI and the MCP server get the same export | M | D231, D244, section 9 |
+| **Shoot days to a calendar, per person**: a file for each cast member with their own call and wrap (D231), from the company export (D250) | S | D231, D250 |
 | **CSV through `craft-csv`**: our exports already write CSV (`method-schedule-format/src/export/csv.rs`); move the writer onto `craft-csv` once it is in `method-libs`, keeping every export's bytes the same (the export tests hold them). Its reader (encoding detection, delimiter sniffing) is there for a list import when one comes | S | section 9 |
 | **Spreadsheets through `craft-xlsx`** (pulled at the suite rev): our own writer (`export/xlsx.rs`) keeps its promises (text never a formula, real dates, cached totals, the same bytes each time). Check `craft-xlsx`'s writer against them; move over only if it keeps all of them, and use its reader for importing a spreadsheet either way. Its dependencies (`craft-opc`, `craft-drawingml`, `craft-sheet`, `craft-xml`) checked for egui and `craft-host` first, and `deny.toml` given craft-libs under `allow-git` | M | section 9 |
 

@@ -88,6 +88,16 @@ export async function exportReport(report, say, sub, where) {
   }
 }
 
+/** File > Export Calendar: the shoot days of sub-board `sub` as an .ics file. */
+export async function exportCalendar(say, sub) {
+  try {
+    const out = await invoke('export_calendar', { sub_board: sub });
+    if (out && out.done) say(`Saved the shoot days to ${out.file}.`);
+  } catch (e) {
+    say(e, true);
+  }
+}
+
 /** File > Export for Budget, from sub-board `sub`. */
 export async function exportBudget(say, sub) {
   try {

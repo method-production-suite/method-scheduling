@@ -10,7 +10,7 @@ use method_schedule_core::fountain::ImportedScript;
 
 use super::{today, CmdResult};
 use crate::export::{
-    budget_text, drift_bytes, file_bytes, safe_file_stem, workbook, Format, Report,
+    budget_text, calendar_text, drift_bytes, file_bytes, safe_file_stem, workbook, Format, Report,
 };
 use crate::layouts::{layouts_file, load_layouts, LAYOUTS_EXTENSION};
 use crate::plan::{call_sheet_bytes, upper};
@@ -61,6 +61,15 @@ pub fn budget_download(s: &Session, sub_board: u32) -> CmdResult<Download> {
     let text = budget_text(s.schedule(), sub_board, today())?;
     Ok(Download {
         name: format!("{} - Budget Days.json", file_stem(s)),
+        bytes: text.into_bytes(),
+    })
+}
+
+/// Export Calendar: the shoot days of sub-board `sub_board` as an `.ics` file.
+pub fn calendar_download(s: &Session, sub_board: u32) -> CmdResult<Download> {
+    let text = calendar_text(s.schedule(), sub_board, crate::clock::wall_ms())?;
+    Ok(Download {
+        name: format!("{} - Shoot Days.ics", file_stem(s)),
         bytes: text.into_bytes(),
     })
 }

@@ -1,2 +1,3 @@
 # Git repositories allowed in Cargo.lock, read by scripts/check-crate-ages.py (SUITE-STANDARDS.md §6),
-# each pinned in Cargo.toml with rev = the full commit. None.
+# each pinned in Cargo.toml with rev = the full commit.
+https://github.com/method-production-suite/method-libs   # the suite's own shared crates (method-ical), SUITE-STANDARDS.md section 9
