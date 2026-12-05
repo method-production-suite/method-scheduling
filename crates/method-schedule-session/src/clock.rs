@@ -31,11 +31,7 @@ pub trait Clock: Send + Sync {
     /// [`Clock::unique`] name: random on the desktop, and on a host without the operating
     /// system's randomness as unique as that name.
     fn schedule_id(&self) -> String {
-        use std::hash::BuildHasher as _;
-        let name = self.unique();
-        let a = std::collections::hash_map::RandomState::new().hash_one((&name, 1u8));
-        let b = std::collections::hash_map::RandomState::new().hash_one((&name, 2u8));
-        format!("{a:016x}{b:016x}")
+        method_schedule_core::model::new_schedule_id(&self.unique())
     }
     /// Today's date where the user is. By default the UTC date of [`Clock::wall_ms`]
     /// (`None` before the epoch); the desktop's clock reads the local date.

@@ -167,6 +167,10 @@ pub fn edit<T>(
             schedule: after,
         });
     }
+    // A write is a save: a schedule without an id gets one (decision 251).
+    if after.id.is_none() {
+        after.id = Some(crate::schedule_id());
+    }
     let new_bytes = checked_bytes(&after, &shown)?;
     replace(&real, &shown, &bytes, &new_bytes)?;
     Ok(Edited {
@@ -189,7 +193,11 @@ pub fn create(ctx: &Ctx, a: &Args, s: &Schedule) -> Result<(String, String), Too
             "{shown} already exists; this server never replaces a file with a new one"
         )));
     }
-    let bytes = checked_bytes(s, &shown)?;
+    let mut with = s.clone();
+    if with.id.is_none() {
+        with.id = Some(crate::schedule_id());
+    }
+    let bytes = checked_bytes(&with, &shown)?;
     let tmp = write_temp(&real, &shown, &bytes, None)?;
     // A hard link fails when the name is taken, so a file that appeared since the check
     // above is never replaced.

@@ -5998,7 +5998,10 @@ leaves M1; if the owner wants it, it comes back as a strip height option.
   save to another file) writes a new one, so a copy is a schedule of its own; a failed write
   keeps the old one. Undo and redo never take it away. A merge keeps ours, else theirs, else
   the base's. A template has none, so each schedule started from one gets its own. The browser
-  build's Save (a download) gives one if there is none.
+  build's Save (a download) gives one if there is none. A command line or MCP write is a save
+  too (MOrg, 2026-12-05): a schedule written without an id gets one, so one kept up only from
+  the command line or by an agent has one as well. The shipped samples (`sample --demo`,
+  `--field-station`) stay as the app carries them, with none.
 - **Calendar keys**: with an id, the id and the board; without one (any file not yet saved by
   0.10.0), the title's hash and the board as before, so existing exports still match until the
   file is saved.
@@ -6006,4 +6009,5 @@ leaves M1; if the owner wants it, it comes back as a strip height option.
   The release notes say so: sharing a schedule saved by the new release needs everyone on it.
 - Tests: the format's round trip and refusals (a bad id, `null`), `Schedule::check`, the
   template, the merge, the session (first save, Save As, undo, redo, a failed write), the
-  desktop's save to the same and another file, and the calendar key.
+  desktop's save to the same and another file, the command line's and the MCP's writes, and
+  the calendar key.

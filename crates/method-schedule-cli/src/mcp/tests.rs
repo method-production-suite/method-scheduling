@@ -2171,3 +2171,26 @@ fn sheets_elements_and_categories_are_added_merged_moved_and_deleted() {
         .all(|h| h.elements.iter().all(|e| e.0 != kit)));
     assert_eq!(del["changed"], true);
 }
+
+/// Decision 251: an MCP write is a save; a schedule without an id gets one and keeps it.
+#[test]
+fn a_write_gives_the_schedule_an_id() {
+    let mut f = Fixture::new("mcp-id", false);
+    let p = "film.mtsc";
+    let before = method_schedule_format::from_str(&String::from_utf8(f.bytes(p)).unwrap()).unwrap();
+    assert_eq!(before.id, None);
+    let r = f.ok("read_schedule", json!({"path": p}));
+    f.ok(
+        "add_element",
+        json!({"path": p, "revision": r["revision"], "category": "Props", "name": "ZTEST LAMP"}),
+    );
+    let after = method_schedule_format::from_str(&String::from_utf8(f.bytes(p)).unwrap()).unwrap();
+    let id = after.id.expect("an id on the first write");
+    let r = f.ok("read_schedule", json!({"path": p}));
+    f.ok(
+        "add_element",
+        json!({"path": p, "revision": r["revision"], "category": "Props", "name": "ZTEST ROPE"}),
+    );
+    let again = method_schedule_format::from_str(&String::from_utf8(f.bytes(p)).unwrap()).unwrap();
+    assert_eq!(again.id, Some(id));
+}

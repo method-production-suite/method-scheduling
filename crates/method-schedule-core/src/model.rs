@@ -2193,6 +2193,17 @@ pub(crate) fn fit_name(head: &str, tail: &str, limit: usize) -> String {
     format!("{}{tail}", head.trim_end())
 }
 
+/// A new schedule id (decision 251) from `seed`, a name no other call gives out: two of the
+/// standard library's randomly keyed hashes of it, as 32 lowercase hex digits. Random where
+/// the operating system gives the standard library its randomness (the desktop, the command
+/// line); elsewhere as unique as the seed.
+pub fn new_schedule_id(seed: &str) -> String {
+    use std::hash::BuildHasher as _;
+    let a = std::collections::hash_map::RandomState::new().hash_one((seed, 1u8));
+    let b = std::collections::hash_map::RandomState::new().hash_one((seed, 2u8));
+    format!("{a:016x}{b:016x}")
+}
+
 /// Whether `id` is a schedule id as the file keeps one: 32 lowercase hex digits.
 pub fn valid_schedule_id(id: &str) -> bool {
     id.len() == 32
