@@ -244,6 +244,19 @@ pub fn tools() -> Vec<Tool> {
             run: budget_exchange,
         },
         Tool {
+            name: "calendar_ics",
+            title: "Shoot days as a calendar",
+            description: "A sub-board's dated shoot days as an iCalendar (.ics) text: one \
+                          event per day from the company call to the wrap (all day when the \
+                          day has no call time), in UTC where one of the day's locations is \
+                          on the map, with the scenes, pages and locations. The sub-board \
+                          needs a start date.",
+            mutating: false,
+            destructive: false,
+            schema: || object(vec![path_prop(), board_prop(), sub_board_prop()], &["path"]),
+            run: calendar_ics,
+        },
+        Tool {
             name: "check",
             title: "Check a schedule",
             description: "Whether the file reads as a schedule and hangs together (the strict \
@@ -1102,6 +1115,27 @@ fn budget_exchange(ctx: &Ctx, a: &Args) -> ToolResult {
             "path": l.shown,
             "revision": l.revision,
             "exchange": exchange,
+        }),
+    })
+}
+
+fn calendar_ics(ctx: &Ctx, a: &Args) -> ToolResult {
+    let l = load(ctx, a)?;
+    let s = &l.schedule;
+    let (bid, sid) = pick(s, a)?;
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64);
+    let text = method_schedule_format::export::ics::schedule_ics(s, bid, sid, stamp)
+        .map_err(|e| ToolError::io(e.to_string()))?;
+    let events = text.matches("BEGIN:VEVENT").count();
+    Ok(ToolOut {
+        summary: format!("Calendar for board {}: {events} shoot day(s).", bid.0),
+        data: json!({
+            "path": l.shown,
+            "revision": l.revision,
+            "days": events,
+            "ics": text,
         }),
     })
 }

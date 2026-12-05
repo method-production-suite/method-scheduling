@@ -13,6 +13,7 @@
 //! (stored entries, CRC-32) and [`xlsx`] (the SpreadsheetML parts).
 
 pub mod csv;
+pub mod ics;
 mod more;
 mod tables;
 pub mod xlsx;

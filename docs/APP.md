@@ -715,6 +715,9 @@ flag on KIT for 2027-03-02 marks scene 3, that date and KIT's cell.
   starts with a UTF-8 byte order mark so Excel reads accented letters. Totals in a
   workbook are working formulas with their values cached (decisions.md, entry 95); a CSV
   has the values.
+- **Export Calendar…** writes the picked sub-board's dated shoot days as a calendar file
+  (`.ics`), one event a day from call to wrap, the same file `method-schedule ics` writes
+  (decision 250). A calendar app imports it; importing a later export moves the days.
 - **Export for Budget…** writes the budget exchange file ([EXCHANGE.md](EXCHANGE.md)) for
   the picked sub-board, the same file `method-schedule budget` writes (version 1): today's
   local date as `generated`, the hash of the schedule's canonical text as `source_hash`

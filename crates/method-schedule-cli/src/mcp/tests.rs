@@ -282,6 +282,7 @@ fn read_only_hides_every_tool_that_writes() {
             "dood",
             "one_line",
             "budget_exchange",
+            "calendar_ics",
             "check",
             "diff",
             "explain",
@@ -716,6 +717,12 @@ fn every_tool_works_on_a_small_schedule() {
     assert_eq!(ex["exchange"]["generated"], "2026-10-11");
     // Two: the third day break is parked in the Boneyard.
     assert_eq!(ex["exchange"]["shoot_days"]["total"], 2);
+    let cal = f.ok("calendar_ics", json!({"path": p}));
+    assert_eq!(cal["days"], 2);
+    assert!(cal["ics"]
+        .as_str()
+        .unwrap()
+        .starts_with("BEGIN:VCALENDAR\r\n"));
     let chk = f.ok("check", json!({"path": p}));
     assert_eq!(chk["ok"], true);
     assert_eq!(chk["canonical"], true);
@@ -1635,7 +1642,7 @@ fn tools_list_schemas_are_valid() {
     let mut f = Fixture::new("schemas", false);
     let r = f.rpc("tools/list", json!({}));
     let tools = r["result"]["tools"].as_array().unwrap().clone();
-    assert_eq!(tools.len(), 79);
+    assert_eq!(tools.len(), 80);
     for t in &tools {
         let name = t["name"].as_str().unwrap();
         schema::check(&t["inputSchema"], name).unwrap_or_else(|e| panic!("{e}"));

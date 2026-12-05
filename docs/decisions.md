@@ -5951,3 +5951,31 @@ leaves M1; if the owner wants it, it comes back as a strip height option.
   and checks it, on rehearsals too, so a rehearsal runs the real signing on the real files and not
   only a test file (Budget's rehearsal had just failed on a command its tests skipped). The key is
   there with no write token; the draft job writes and holds no key.
+
+## 250. Shoot days to a calendar (2026-12-05)
+
+- **ROADMAP M5**, the first piece of shared code from craft-libs (SUITE-STANDARDS.md section 9):
+  File > Export Calendar, `method-schedule ics` and the MCP's `calendar_ics` write a sub-board's
+  dated shoot days as an iCalendar file. Content lines, folding, text escaping and the date
+  values come from `method-ical` in `method-libs` (craft-ical, copied), pinned by full commit;
+  what the events say is ours (`method_schedule_core::shoot_calendar`,
+  `method_schedule_format::export::ics`).
+- **One event a day** from the company call to the wrap, past midnight into the next day where
+  the wrap is. A day with no call time is an all-day event. The scenes and their pages, the
+  call and wrap and the day's locations go in the notes; the first address of the day's
+  locations (decision 245), else their names, in the location.
+- **Time zones**: where one of the day's locations is on the map, its offset on that date
+  (decision 193's daylight saving, decision 244's typed periods first) turns the local times
+  into UTC, so a calendar in another zone shows the right moment. Otherwise the times float: the
+  same clock reading wherever the calendar is, as the schedule means them. No `VTIMEZONE`: the
+  app keeps an offset a day, not a zone's rules, and UTC carries that exactly.
+- **UIDs** are the title, the board's and sub-board's ids and the day's number, so importing a
+  later export into the same calendar moves the days rather than adding them twice. Renaming
+  the production starts a new set.
+- **Not yet**: a file per person with their own call and wrap (decision 231). The export is the
+  company's days.
+- A sub-board with no start date has no dated days: the app and the CLI say to set one.
+- Tests: `shoot_calendar::tests` (call, wrap, offsets on the date, no start date, locations once)
+  and `export::ics::tests` (UTC and floating times, all-day days, a wrap past midnight,
+  escaping, folding, stable UIDs, the same bytes twice), the CLI's every-command test and the
+  MCP's.

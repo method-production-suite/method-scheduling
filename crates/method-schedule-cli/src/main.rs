@@ -115,6 +115,10 @@ schedules:
                                   exchange carries
   budget FILE [--out OUT]         budget exchange file: shoot days and element day counts
                                   (docs/EXCHANGE.md); prints it unless --out is given
+  ics FILE [--out OUT.ics]        the shoot days as a calendar file: one event per dated
+                                  day from call to wrap (all day without a call), in UTC
+                                  where the location is on the map; prints it unless
+                                  --out is given
   dood|oneline|elements FILE --xlsx OUT.xlsx
                                   write the report as a spreadsheet (.xlsx)
 
@@ -274,6 +278,7 @@ fn run(args: &[String]) -> Result<String, String> {
         Some("elements") => elements_cmd(rest),
         Some("shooting") => shooting_cmd(one(rest, "shooting FILE")?),
         Some("budget") => budget_cmd(rest),
+        Some("ics") => ics_cmd(rest),
         Some("totals") => totals_cmd(rest),
         Some("mcp") => mcp_cmd(rest),
         Some("diff") => diff_cmd(rest),
@@ -402,6 +407,7 @@ const BOARD_COMMANDS: &[&str] = &[
     "multiunit",
     "prep",
     "budget",
+    "ics",
     "explain",
     "conflicts",
     "redflags",
@@ -1102,6 +1108,34 @@ fn budget_cmd(args: &[String]) -> Result<String, String> {
     let (b, sb) = first(&s)?;
     let text = method_schedule_format::exchange::to_string(&s, b, sb, today())
         .map_err(|e| e.to_string())?;
+    match flag(args, "--out") {
+        Some(out) => {
+            write_bytes(out, text.as_bytes())?;
+            Ok(format!("wrote {out}\n"))
+        }
+        None if args.iter().any(|a| a == "--out") => Err("--out needs a file name".to_string()),
+        None => Ok(text),
+    }
+}
+
+/// Seconds since 1970, for a calendar file's stamp.
+fn now_seconds() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64)
+}
+
+fn ics_cmd(args: &[String]) -> Result<String, String> {
+    let path = args
+        .first()
+        .ok_or("usage: method-schedule ics FILE [--out OUT.ics]")?;
+    let s = load(path)?;
+    let (b, sb) = first(&s)?;
+    let text = method_schedule_format::export::ics::schedule_ics(&s, b, sb, now_seconds())
+        .map_err(|e| e.to_string())?;
+    if !text.contains("BEGIN:VEVENT") {
+        return Err("no dated shoot days: set a start date for the sub-board first".to_string());
+    }
     match flag(args, "--out") {
         Some(out) => {
             write_bytes(out, text.as_bytes())?;
@@ -3135,6 +3169,7 @@ mod tests {
             vec!["codes", &f],
             vec!["prep", &f, "--start", "2027-02-01"],
             vec!["budget", &f, "--out", &exch],
+            vec!["ics", &f],
             vec!["diff", &copy, &f],
             vec!["explain", &f, &el, "--category", &cat],
             vec!["find", &f, "HARBOR"],

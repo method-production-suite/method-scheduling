@@ -191,6 +191,21 @@ pub fn budget_text(s: &Schedule, sub: u32, today: Option<Date>) -> Result<String
     exchange::to_string(s, b, sb, today).map_err(|e| capitalize(&e.to_string()))
 }
 
+/// The calendar file (.ics) of sub-board `sub`'s shoot days, stamped `stamp_ms` (the
+/// host's clock, milliseconds since 1970).
+pub fn calendar_text(s: &Schedule, sub: u32, stamp_ms: u64) -> Result<String, String> {
+    let (b, sb) = ids(s, sub)?;
+    let x = crate::view::sub_ref(s, sub)?.1;
+    if x.start.is_none() {
+        return Err(format!(
+            "Set a start date for {} before exporting a calendar: its days need dates.",
+            x.name
+        ));
+    }
+    export::ics::schedule_ics(s, b, sb, (stamp_ms / 1000) as i64)
+        .map_err(|e| capitalize(&e.to_string()))
+}
+
 /// A file name stem from a schedule title: path separators and other characters file
 /// systems reject become spaces.
 pub fn safe_file_stem(title: &str) -> String {

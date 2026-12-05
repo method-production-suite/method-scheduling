@@ -139,6 +139,7 @@ const COMMANDS: &[&str] = &[
     "print_report",
     "export_report",
     "export_budget",
+    "export_calendar",
     // What Changed and Merge Changes From (src/diffmerge.rs): dialogs are shown by Rust
     "what_changed",
     "merge_pick_file",

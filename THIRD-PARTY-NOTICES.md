@@ -5,7 +5,7 @@ at your option: see [LICENSE-MIT](LICENSE-MIT) and [LICENSE-APACHE](LICENSE-APAC
 Copyright (c) 2026 Method Production Suite Team and the Method Schedule contributors.
 
 The app (`method-schedule-app`) and the command line (`method-schedule`) are built with
-the 428 third-party Rust crates below, each listed with the license we take it
+the 429 third-party Rust crates below, each listed with the license we take it
 under (where a crate offers a choice) and its copyright lines. Each license's full text
 follows the list. The app draws its window with the system's own web view (WebKit on
 macOS and Linux, WebView2 on Windows), which is part of the operating system and not
@@ -1110,6 +1110,10 @@ Copyright (c) 2015 Andrew Gallant
 License: MIT (offered: MIT). Source: https://github.com/Gilnaa/memoffset
 
 Copyright (c) 2017 Gilad Naaman
+
+### method-ical 0.1.0
+
+License: MIT (offered: MIT OR Apache-2.0). Source: https://github.com/method-production-suite/method-libs
 
 ### mime 0.3.17
 

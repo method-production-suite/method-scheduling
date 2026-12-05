@@ -1950,6 +1950,7 @@ pub fn run() {
             crate::reports::print_report,
             crate::export::export_report,
             crate::export::export_budget,
+            crate::export::export_calendar,
             crate::diffmerge::what_changed,
             crate::diffmerge::merge_pick_file,
             crate::diffmerge::merge_preview,
