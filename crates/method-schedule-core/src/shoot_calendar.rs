@@ -45,7 +45,9 @@ pub fn shoot_days(s: &Schedule, board: BoardId, sub: SubBoardId) -> Result<Vec<S
         let mut scenes = Vec::new();
         let mut pages = Eighths::ZERO;
         for e in &t.entries {
-            let EntryKind::Scene(id) = &e.kind else { continue };
+            let EntryKind::Scene(id) = &e.kind else {
+                continue;
+            };
             let Some(h) = sheets.get(id) else { continue };
             let number = if h.scenes.trim().is_empty() {
                 crate::timeline::scene_name(h)
@@ -172,7 +174,11 @@ mod tests {
         for d in shoot_days(&s, b, sb).unwrap() {
             let mut seen: Vec<String> = Vec::new();
             for l in &d.locations {
-                assert!(!seen.iter().any(|x| same_name(x, l)), "{l} twice on day {}", d.day);
+                assert!(
+                    !seen.iter().any(|x| same_name(x, l)),
+                    "{l} twice on day {}",
+                    d.day
+                );
                 seen.push(l.clone());
             }
         }
