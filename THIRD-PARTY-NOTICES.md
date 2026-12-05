@@ -203,7 +203,7 @@ License: MIT (offered: MIT). Source: https://github.com/Marwes/combine
 
 Copyright (c) 2015 Markus Westerlind
 
-### cookie 0.18.2
+### cookie 0.18.3
 
 License: MIT (offered: MIT OR Apache-2.0). Source: https://github.com/SergioBenitez/cookie-rs
 
@@ -529,7 +529,7 @@ License: MIT (offered: MIT/Apache-2.0). Source: https://github.com/sfackler/fore
 
 Copyright (c) 2017 The foreign-types Developers
 
-### form_urlencoded 1.2.2
+### form_urlencoded 1.2.3
 
 License: MIT (offered: MIT OR Apache-2.0). Source: https://github.com/servo/rust-url
 
@@ -1371,7 +1371,7 @@ License: MIT (offered: MIT). Source: https://github.com/rust-phf/rust-phf
 
 Copyright (c) 2014-2022 Steven Fackler, Yuki Okushi
 
-### pin-project-lite 0.2.17
+### pin-project-lite 0.2.19
 
 License: MIT (offered: Apache-2.0 OR MIT). Source: https://github.com/taiki-e/pin-project-lite
 
@@ -2195,7 +2195,7 @@ License: ISC (offered: ISC). Source: https://github.com/briansmith/untrusted
 
 Authors: Brian Smith
 
-### url 2.5.8
+### url 2.5.9
 
 License: MIT (offered: MIT OR Apache-2.0). Source: https://github.com/servo/rust-url
 
