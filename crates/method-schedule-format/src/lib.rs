@@ -372,6 +372,9 @@ struct FileTop {
 #[serde(deny_unknown_fields)]
 struct FileSchedule {
     title: String,
+    /// The schedule's id (decision 251), left out until it is first saved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     production: Option<setup::FileProduction>,
     next_id: u32,
@@ -1399,6 +1402,7 @@ fn out_strip(st: &Strip) -> FileStrip {
 fn out_schedule(s: &Schedule) -> FileSchedule {
     FileSchedule {
         title: s.title.clone(),
+        id: s.id.clone(),
         production: setup::out_production(&s.production),
         next_id: s.next_id,
         strip_colors: out_colors(&s.strip_colors),
@@ -2007,6 +2011,7 @@ fn in_schedule(f: FileSchedule) -> Result<Schedule, FormatError> {
         .collect::<Result<_, FormatError>>()?;
     Ok(Schedule {
         title: f.title,
+        id: f.id,
         categories,
         elements,
         sheets,
@@ -2801,6 +2806,27 @@ pub(crate) mod tests {
         let back = from_str(&text).unwrap();
         assert!(back.red_flag_types.is_empty());
         assert_eq!(to_string(&back), text);
+    }
+
+    /// Decision 251: the schedule's id reads and writes back; one that isn't 32 lowercase
+    /// hex digits, or `null`, is refused; a file without one reads as before.
+    #[test]
+    fn the_schedule_id_round_trips_and_a_bad_one_is_refused() {
+        let mut s = sample();
+        let plain: serde_json::Value = serde_json::from_str(&to_string(&s)).unwrap();
+        assert!(plain["schedule"].get("id").is_none());
+        s.id = Some("0123456789abcdef0123456789abcdef".into());
+        let text = to_string(&s);
+        assert!(text.contains("\"id\": \"0123456789abcdef0123456789abcdef\""));
+        let back = from_str(&text).unwrap();
+        assert_eq!(back.id, s.id);
+        assert_eq!(to_string(&back), text);
+        for bad in ["\"0123\"", "\"0123456789ABCDEF0123456789ABCDEF\"", "null"] {
+            let changed = text.replacen("\"0123456789abcdef0123456789abcdef\"", bad, 1);
+            assert!(from_str(&changed).is_err(), "{bad} was read");
+        }
+        // A template has none.
+        assert!(!to_template_string(&s).contains("0123456789abcdef"));
     }
 
     /// The calendar's and the red flags' keys written at their defaults are refused, as

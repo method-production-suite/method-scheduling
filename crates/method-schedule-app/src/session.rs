@@ -54,14 +54,17 @@ impl SessionFiles for Session {
                 return Err(SaveError::ChangedOnDisk(path.to_path_buf()));
             }
         }
+        let new_file = !self.path().is_some_and(|p| safety::same_file(p, path));
+        let before = self.id_for_save(new_file);
         let text = self.file_text();
-        safety::write_atomically(path, text.as_bytes(), safety::Access::Document).map_err(|e| {
-            SaveError::Io(format!(
+        if let Err(e) = safety::write_atomically(path, text.as_bytes(), safety::Access::Document) {
+            self.put_back_id(before);
+            return Err(SaveError::Io(format!(
                 "Couldn't save {}: {}",
                 file_name(path),
                 safety::write_problem(&e)
-            ))
-        })?;
+            )));
+        }
         self.mark_saved(path.to_path_buf(), DiskStamp::at(text.as_bytes(), path));
         Ok(())
     }
@@ -126,6 +129,28 @@ mod tests {
             .join("../../fixtures/scripts/harbor-light.fountain");
         read_script(&path).unwrap()
     }
+    /// Decision 251: the first save writes an id, saving again keeps it, Save As to
+    /// another file writes a new one, and opening reads it back.
+    #[test]
+    fn saving_writes_an_id_and_save_as_a_new_one() {
+        let dir = temp_dir("schedule-id");
+        let (one, two) = (dir.join("one.mtsc"), dir.join("two.mtsc"));
+        let mut s = Session::new();
+        s.save_to(&one).unwrap();
+        let first = s.schedule().id.clone().expect("an id on the first save");
+        s.save_to(&one).unwrap();
+        assert_eq!(s.schedule().id.as_deref(), Some(first.as_str()));
+        assert_eq!(
+            Session::open(&one).unwrap().schedule().id,
+            Some(first.clone())
+        );
+        s.save_to(&two).unwrap();
+        let second = s.schedule().id.clone().unwrap();
+        assert_ne!(second, first);
+        assert_eq!(Session::open(&two).unwrap().schedule().id, Some(second));
+        assert_eq!(Session::open(&one).unwrap().schedule().id, Some(first));
+    }
+
     #[test]
     fn save_open_round_trip_and_dirty_flag() {
         let dir = temp_dir("roundtrip");

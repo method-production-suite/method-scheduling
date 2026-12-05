@@ -466,7 +466,10 @@ impl Host {
                 }
                 "save_schedule" => {
                     let state = need()?;
-                    let s = state.lock();
+                    let mut s = state.lock();
+                    // A download is the same schedule kept again: an id if it has none
+                    // (decision 251).
+                    s.id_for_save(false);
                     let name = format!("{}.{}", stem(&s), session::EXTENSION);
                     let view = finish(&W, &s, None)?;
                     let doc = args::<super::DocArg>(command, a)?.doc.or(self.front);

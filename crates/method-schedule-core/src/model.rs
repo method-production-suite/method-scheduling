@@ -2134,6 +2134,11 @@ impl std::error::Error for Error {}
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Schedule {
     pub title: String,
+    /// The schedule's own id (decision 251): made when it is first saved, new on Save As,
+    /// never changed by an edit or a merge. `None` until then, as in every file written
+    /// before 0.10.0. Keys what an export hands to another program, such as calendar
+    /// events. 32 lowercase hex digits ([`valid_schedule_id`]).
+    pub id: Option<String>,
     pub categories: Vec<Category>,
     pub elements: Vec<Element>,
     pub sheets: Vec<Sheet>,
@@ -2188,12 +2193,21 @@ pub(crate) fn fit_name(head: &str, tail: &str, limit: usize) -> String {
     format!("{}{tail}", head.trim_end())
 }
 
+/// Whether `id` is a schedule id as the file keeps one: 32 lowercase hex digits.
+pub fn valid_schedule_id(id: &str) -> bool {
+    id.len() == 32
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
 impl Schedule {
     /// An empty schedule with one board, one sub-board and a Cast category. Cast does not
     /// number new elements automatically, matching what a script import does (D10).
     pub fn new(title: &str) -> Schedule {
         let mut s = Schedule {
             title: title.to_string(),
+            id: None,
             categories: Vec::new(),
             elements: Vec::new(),
             sheets: Vec::new(),
@@ -4416,6 +4430,11 @@ impl Schedule {
     /// order, every board holding every sheet exactly once.
     pub fn check(&self) -> Result<(), Error> {
         let broken = |why: String| Err(Error::Broken(why));
+        if let Some(id) = &self.id {
+            if !valid_schedule_id(id) {
+                return broken(format!("schedule id {id:?} isn't 32 lowercase hex digits"));
+            }
+        }
         let strips: usize = self
             .boards
             .iter()
@@ -5254,6 +5273,8 @@ impl Schedule {
     /// omitted sheets. The title is kept.
     pub fn to_template(&self) -> Schedule {
         let mut t = self.clone();
+        // A template has no id: each schedule started from it gets its own when saved.
+        t.id = None;
         // A template, and every schedule started from one, is new: it gets the built-in
         // red flag types it lacks (decision 113).
         t.standard_red_flag_types();
@@ -5373,6 +5394,24 @@ mod tests {
         assert!(b.to_template().sheet_looks == b.sheet_looks);
     }
     use super::*;
+
+    /// Decision 251: a schedule id is 32 lowercase hex digits; a template has none.
+    #[test]
+    fn a_schedule_id_is_checked_and_a_template_drops_it() {
+        let mut s = Schedule::new("ZTEST Id");
+        s.id = Some("0123456789abcdef0123456789abcdef".into());
+        assert!(s.check().is_ok());
+        assert_eq!(s.to_template().id, None);
+        for bad in [
+            "",
+            "0123",
+            "0123456789ABCDEF0123456789ABCDEF",
+            "g123456789abcdef0123456789abcdef",
+        ] {
+            s.id = Some(bad.into());
+            assert!(s.check().is_err(), "{bad:?} passed");
+        }
+    }
     use crate::fountain;
     use crate::testgen::Rng;
 
