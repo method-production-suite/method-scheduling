@@ -287,9 +287,11 @@ impl Session {
 
     /// Steps back once. False when there is nothing to undo.
     pub fn undo(&mut self) -> bool {
-        let Some(step) = self.undo.pop_back() else {
+        let Some(mut step) = self.undo.pop_back() else {
             return false;
         };
+        // The id is the file's, not an edit: undo never takes it away (decision 251).
+        step.schedule.id.clone_from(&self.schedule.id);
         let now = std::mem::replace(&mut self.schedule, step.schedule);
         self.redo.push(Step {
             schedule: now,
@@ -302,9 +304,10 @@ impl Session {
 
     /// Steps forward once. False when there is nothing to redo.
     pub fn redo(&mut self) -> bool {
-        let Some(step) = self.redo.pop() else {
+        let Some(mut step) = self.redo.pop() else {
             return false;
         };
+        step.schedule.id.clone_from(&self.schedule.id);
         let now = std::mem::replace(&mut self.schedule, step.schedule);
         self.undo.push_back(Step {
             schedule: now,
@@ -448,6 +451,23 @@ impl Session {
 
     pub fn set_conflict(&mut self, on: bool) {
         self.safety.conflict = on;
+    }
+
+    /// Before a save: gives the schedule an id if it has none, and a new one when
+    /// `new_file` (Save As, decision 251). The id is the file's, so this is no edit: it
+    /// doesn't make the schedule dirty or add an undo step.
+    /// Returns the id it had, for [`Session::put_back_id`] when the write fails.
+    pub fn id_for_save(&mut self, new_file: bool) -> Option<String> {
+        let before = self.schedule.id.clone();
+        if new_file || before.is_none() {
+            self.schedule.id = Some(clock::schedule_id());
+        }
+        before
+    }
+
+    /// A save that failed: the schedule keeps the id it had before [`Session::id_for_save`].
+    pub fn put_back_id(&mut self, id: Option<String>) {
+        self.schedule.id = id;
     }
 
     /// The schedule as file text, for a recovery copy.
@@ -640,6 +660,34 @@ pub(crate) fn read_script(path: &Path) -> Result<fountain::ImportedScript, Strin
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Decision 251: a save gives an id once and keeps it; Save As makes a new one; undo
+    /// and redo never take it away; a failed write puts the old one back.
+    #[test]
+    fn a_save_gives_the_schedule_an_id_and_undo_keeps_it() {
+        let mut s = Session::new();
+        assert_eq!(s.schedule().id, None);
+        s.edit(|x| {
+            x.title = "ZTEST Id".into();
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(s.id_for_save(false), None);
+        let first = s.schedule().id.clone().expect("an id on the first save");
+        assert!(method_schedule_core::model::valid_schedule_id(&first));
+        assert!(s.is_dirty(), "the id is no edit: still the title to save");
+        assert_eq!(s.id_for_save(false).as_deref(), Some(first.as_str()));
+        assert_eq!(s.schedule().id.as_deref(), Some(first.as_str()));
+        assert!(s.undo());
+        assert_eq!(s.schedule().id.as_deref(), Some(first.as_str()));
+        assert!(s.redo());
+        assert_eq!(s.schedule().id.as_deref(), Some(first.as_str()));
+        let before = s.id_for_save(true);
+        let second = s.schedule().id.clone().unwrap();
+        assert_ne!(second, first, "Save As makes a new one");
+        s.put_back_id(before);
+        assert_eq!(s.schedule().id.as_deref(), Some(first.as_str()));
+    }
 
     #[test]
     fn the_samples_pictures_are_carried_and_shown() {

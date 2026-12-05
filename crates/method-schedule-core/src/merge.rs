@@ -168,6 +168,13 @@ pub fn merge_with(
         keep: default,
     };
     let mut s = Schedule {
+        // The id is the file's, not an edit: ours, else theirs (a copy saved first on the
+        // other side), else the base's (decision 251).
+        id: ours
+            .id
+            .clone()
+            .or_else(|| theirs.id.clone())
+            .or_else(|| base.id.clone()),
         title: field(
             &mut cx,
             "title",
@@ -3100,6 +3107,18 @@ fn max_id(s: &Schedule) -> u32 {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+
+    /// Decision 251: the id is the file's; a merge keeps ours, else theirs, else the base's.
+    #[test]
+    fn a_merge_keeps_the_schedules_id() {
+        let base = Schedule::new("ZTEST Id");
+        let mut ours = base.clone();
+        let mut theirs = base.clone();
+        theirs.id = Some("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".into());
+        assert_eq!(merge(&base, &ours, &theirs).schedule.id, theirs.id);
+        ours.id = Some("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".into());
+        assert_eq!(merge(&base, &ours, &theirs).schedule.id, ours.id);
+    }
     use crate::model::{DayKind, Place, StripColumn, StripField, StripLayout};
     use crate::testgen::Rng;
 

@@ -178,14 +178,18 @@ pub fn shoot_days_ics(info: &CalendarInfo<'_>, days: &[ShootDay]) -> String {
     out
 }
 
-/// The part of each `UID` that keeps one schedule's events from another's: the whole
-/// title, hashed (the file keeps no id of its own), and the board's id.
-fn schedule_key(title: &str, board: BoardId) -> String {
-    format!(
-        "{}-{}",
-        crate::exchange::fnv1a64(title.trim().as_bytes()),
-        board.0
-    )
+/// The part of each `UID` that keeps one schedule's events from another's: the schedule's
+/// own id (decision 251) and the board's. A file saved before it had an id keeps the hash
+/// of its whole title in its place, so its earlier exports still match until it is saved.
+fn schedule_key(id: Option<&str>, title: &str, board: BoardId) -> String {
+    match id {
+        Some(id) => format!("{id}-{}", board.0),
+        None => format!(
+            "{}-{}",
+            crate::exchange::fnv1a64(title.trim().as_bytes()),
+            board.0
+        ),
+    }
 }
 
 /// The calendar file of a sub-board's dated shoot days, stamped `stamp` (seconds since
@@ -206,7 +210,7 @@ pub fn schedule_ics(
         .unwrap_or_default();
     // The title, hashed whole: the file keeps no id of its own. Each event adds its day
     // break's id, which stays with the day however the board changes.
-    let key = schedule_key(&s.title, board);
+    let key = schedule_key(s.id.as_deref(), &s.title, board);
     let info = CalendarInfo {
         title: &s.title,
         sub_board: several.then_some(name.as_str()),
@@ -316,11 +320,22 @@ mod tests {
 
     #[test]
     fn titles_in_any_script_keep_their_own_keys() {
-        let a = schedule_key("Ночь", BoardId(1));
-        let b = schedule_key("День", BoardId(1));
+        let a = schedule_key(None, "Ночь", BoardId(1));
+        let b = schedule_key(None, "День", BoardId(1));
         assert_ne!(a, b);
         assert!(a.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'));
-        assert_eq!(a, schedule_key(" Ночь ", BoardId(1)));
+        assert_eq!(a, schedule_key(None, " Ночь ", BoardId(1)));
+    }
+
+    #[test]
+    fn a_schedule_with_an_id_keys_on_it_whatever_its_title() {
+        let id = "0123456789abcdef0123456789abcdef";
+        let a = schedule_key(Some(id), "Field Station", BoardId(2));
+        assert_eq!(a, format!("{id}-2"));
+        assert_eq!(
+            a,
+            schedule_key(Some(id), "Field Station, renamed", BoardId(2))
+        );
     }
 
     #[test]

@@ -77,6 +77,7 @@ convention is one key per app, named for it in reverse-domain form
 | Field | Type | Default | Notes |
 |---|---|---|---|
 | `title` | string | | |
+| `id` | string | none | The schedule's own id: 32 lowercase hex digits, random (decisions.md, entry 251). The app, the command line and the MCP server write it on a schedule's first save (any write of a schedule without one), and the app a new one on Save As; nothing else changes it, a merge keeps it and a template has none. Left out until then, so a file saved before 0.10.0 reads and writes back byte for byte; an older Method Schedule refuses a file that has one. Keys what exports hand to other programs, such as the calendar's event ids. |
 | `production` | [production](#production) | none | The production info report headers show. |
 | `next_id` | integer | | The next id to hand out. Ids are never reused, across all kinds, and every id in the file is below this. |
 | `categories` | array of [category](#category) | empty | In display order. |

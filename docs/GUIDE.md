@@ -186,10 +186,9 @@ in days from an edit that doesn't touch them. The command line writes the same f
 calendar app imports: one event a day from the call to the wrap, or all day when the day
 has no call time, with its scenes and locations. Where a location is on the map, the times
 are that place's own, so the call shows at the right moment in any time zone. Import a
-later export into the same calendar and the days move to their new dates. Two things it
-doesn't do yet: a day taken off the schedule stays in the calendar until you delete it
-there, and renaming the production makes the next export a new set of days, so delete the
-old ones first. The command line writes the same file with `method-schedule ics`.
+later export into the same calendar and the days move to their new dates. A day taken off
+the schedule stays in the calendar until you delete it there. Save As makes the copy a
+schedule of its own, so its export is a new set of days. The command line writes the same file with `method-schedule ics`.
 
 ## Keyboard shortcuts
 

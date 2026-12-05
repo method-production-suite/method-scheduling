@@ -342,15 +342,39 @@ fn load(path: &str) -> Result<Schedule, String> {
     method_schedule_format::from_str(&read(path)?).map_err(|e| format!("{path}: {e}"))
 }
 
+// The samples (`sample --demo`, `sample --field-station`) are written as the app ships them,
+// byte for byte, with no id: each copy gets its own when it is first saved.
+
+/// A new schedule id (decision 251), seeded by this process, the time and a counter.
+pub(crate) fn schedule_id() -> String {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static COUNT: AtomicU64 = AtomicU64::new(0);
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    method_schedule_core::model::new_schedule_id(&format!(
+        "cli-{}-{nanos:x}-{:x}",
+        std::process::id(),
+        COUNT.fetch_add(1, Ordering::Relaxed)
+    ))
+}
+
 /// Writes `s` over `path`. A template stays a template (decision 77): the change is
-/// refused when it gave the template sheets, strips, events or red flags.
+/// refused when it gave the template sheets, strips, events or red flags. A schedule
+/// without an id gets one: a write is a save (decision 251); a template never has one.
 fn save(path: &str, s: &Schedule) -> Result<(), String> {
     let template = Path::new(path).is_file()
         && read(path).is_ok_and(|t| method_schedule_format::is_template(&t));
     let text = if template {
-        method_schedule_format::to_template_string_as_is(s).map_err(|e| {
+        let mut t = s.clone();
+        t.id = None;
+        method_schedule_format::to_template_string_as_is(&t).map_err(|e| {
             format!("{path}: {e}; start a schedule from it with new FILE --from {path}")
         })?
+    } else if s.id.is_none() {
+        let mut with = s.clone();
+        with.id = Some(schedule_id());
+        method_schedule_format::to_string(&with)
     } else {
         method_schedule_format::to_string(s)
     };
@@ -566,7 +590,11 @@ fn sample_cmd(args: &[String]) -> Result<String, String> {
         if Path::new(path).exists() {
             return Err(format!("{path}: already exists"));
         }
-        save(path, &method_schedule_core::sample::field_station())?;
+        write_bytes(
+            path,
+            method_schedule_format::to_string(&method_schedule_core::sample::field_station())
+                .as_bytes(),
+        )?;
         return Ok(format!("created {path}, Field Station\n"));
     }
     if args.first().is_some_and(|a| a == "--demo") {
@@ -575,7 +603,10 @@ fn sample_cmd(args: &[String]) -> Result<String, String> {
         if Path::new(path).exists() {
             return Err(format!("{path}: already exists"));
         }
-        save(path, &method_schedule_core::sample::demo())?;
+        write_bytes(
+            path,
+            method_schedule_format::to_string(&method_schedule_core::sample::demo()).as_bytes(),
+        )?;
         return Ok(format!("created {path}, the sample production\n"));
     }
     let path = args.first().ok_or(USAGE)?;
@@ -2506,6 +2537,21 @@ mod tests {
         assert!(run_str(&["check", &f]).is_ok());
         assert!(run_str(&["sample", &f]).is_err(), "refuses to overwrite");
         assert!(run_str(&["sample", &format!("{f}.2"), "--sheets", "0"]).is_err());
+    }
+
+    /// Decision 251: a write is a save, so a schedule gets an id on the first and keeps it;
+    /// the shipped samples have none.
+    #[test]
+    fn a_write_gives_the_schedule_an_id_and_keeps_it() {
+        let f = temp("cli-id");
+        run_str(&["sample", &f, "--sheets", "3"]).unwrap();
+        let id = load(&f).unwrap().id.expect("an id on the first write");
+        assert!(method_schedule_core::model::valid_schedule_id(&id));
+        run_str(&["start", &f, "2027-03-01"]).unwrap();
+        assert_eq!(load(&f).unwrap().id.as_deref(), Some(id.as_str()));
+        let demo = temp("cli-id-demo");
+        run_str(&["sample", "--demo", &demo]).unwrap();
+        assert_eq!(load(&demo).unwrap().id, None);
     }
 
     #[test]

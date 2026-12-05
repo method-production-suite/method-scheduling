@@ -26,6 +26,13 @@ pub trait Clock: Send + Sync {
     /// A short name no other call, in this or any other running copy of
     /// the app, gives out: lowercase letters, digits and `-` only.
     fn unique(&self) -> String;
+    /// A new schedule id (decision 251): 32 lowercase hex digits no other schedule has.
+    /// By default two of the standard library's randomly keyed hashes of a
+    /// [`Clock::unique`] name: random on the desktop, and on a host without the operating
+    /// system's randomness as unique as that name.
+    fn schedule_id(&self) -> String {
+        method_schedule_core::model::new_schedule_id(&self.unique())
+    }
     /// Today's date where the user is. By default the UTC date of [`Clock::wall_ms`]
     /// (`None` before the epoch); the desktop's clock reads the local date.
     fn today(&self) -> Option<method_schedule_core::Date> {
@@ -65,6 +72,11 @@ pub fn today() -> Option<method_schedule_core::Date> {
 /// A name nobody else gets (see [`Clock::unique`]).
 pub fn unique() -> String {
     clock().unique()
+}
+
+/// A new schedule id (see [`Clock::schedule_id`]).
+pub fn schedule_id() -> String {
+    clock().schedule_id()
 }
 
 #[cfg(any(test, feature = "std-clock"))]

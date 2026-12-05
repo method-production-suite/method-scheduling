@@ -15,6 +15,10 @@ Kept current by each roadmap PR (MOrg's loop, 2026-10-18). A weekly digest reads
 section. Everything else on this page goes ahead without waiting.
 
 **Go-aheads**
+- **For the next release's notes** (decision 251, the owner's yes): a schedule saved by the
+  new release carries an id and won't open in 0.9.0 or earlier, so say: "Schedules saved with
+  this version don't open in earlier versions. If you share schedules, everyone needs this
+  version first." No release before 2026-12-16 (the pin-project-lite age-out).
 - None open. v0.9.0 was published on 2026-11-21 (tag on 6f75c11, rehearsal run 44842629121):
   the security fixes since 0.8.0, explaining one day of the day out of days, the drop gap
   box and Find in the Boneyard.
@@ -57,6 +61,9 @@ saying it hasn't been tested by a person yet. The Windows hand checks (the same 
 Linux's, plus SmartScreen on the unsigned installer) wait until the owner says otherwise.
 
 **Decisions** (each with a recommendation; reversible ones are built on it)
+- **A schedule's own id** (D251): **decided by the owner** (2026-12-05, through MOrg): "Yes,
+  add the id (Recommended)". Made on a schedule's first save, new on Save As; calendar exports
+  key on it. Files with one don't open in 0.9.0 or earlier.
 - **Pictures outside the schedule's folder** (the wider half of #155): recommended yes, not
   built, because it changes what a person has to do. #155 (approved and merged 2026-11-20)
   shows a picture on a network path (`/net`, `/Network`, Windows shares) as missing. The

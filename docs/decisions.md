@@ -5973,8 +5973,8 @@ leaves M1; if the owner wants it, it comes back as a strip height option.
   closes the day, which stays with the day when days are moved, renumbered or redated. Every
   event has a `SEQUENCE` of whole minutes since 2026-01-01 at the export, so each later export
   outranks the one before and importing it moves the days rather than adding them twice
-  (MReview and MOrg on #166). The file keeps no id of its own, so renaming the production
-  still starts a new set; an id in the file would change the format and is the owner's call.
+  (MReview and MOrg on #166). The schedule part is its own id since decision 251, the title's
+  hash only for a file not yet saved with one.
   A day taken off the schedule is not cancelled yet: that comes with the per-person files.
 - **Not yet**: a file per person with their own call and wrap (decision 231). The export is the
   company's days.
@@ -5983,3 +5983,31 @@ leaves M1; if the owner wants it, it comes back as a strip height option.
   and `export::ics::tests` (UTC and floating times, all-day days, a wrap past midnight,
   escaping, folding, stable UIDs, the same bytes twice), the CLI's every-command test and the
   MCP's.
+
+## 251. A schedule's own id (2026-12-05)
+
+- **The owner's call**, through MOrg, answering whether to add a top-level id made on first
+  save, new on Save As, that 0.9.0 and earlier won't open: "Yes, add the id (Recommended)".
+- **Why**: the calendar export (decision 250) keys its events so a later export moves the days
+  instead of adding them twice. Without an id of its own, the key had to come from the title, so
+  renaming the production made every day a duplicate (MReview and MOrg on #166 and #167).
+- **The field**: `id` in the schedule object, 32 lowercase hex digits, left out until the first
+  save. Made by the host's clock (`Clock::schedule_id`): two of the standard library's randomly
+  keyed hashes of a unique name, so no new crate and nothing for the browser build to add.
+- **When it changes**: the first save writes one; saving to the same file keeps it; Save As (a
+  save to another file) writes a new one, so a copy is a schedule of its own; a failed write
+  keeps the old one. Undo and redo never take it away. A merge keeps ours, else theirs, else
+  the base's. A template has none, so each schedule started from one gets its own. The browser
+  build's Save (a download) gives one if there is none. A command line or MCP write is a save
+  too (MOrg, 2026-12-05): a schedule written without an id gets one, so one kept up only from
+  the command line or by an agent has one as well. The shipped samples (`sample --demo`,
+  `--field-station`) stay as the app carries them, with none.
+- **Calendar keys**: with an id, the id and the board; without one (any file not yet saved by
+  0.10.0), the title's hash and the board as before, so existing exports still match until the
+  file is saved.
+- **Compatibility**: a file with an id doesn't open in 0.9.0 or earlier (the strict reader).
+  The release notes say so: sharing a schedule saved by the new release needs everyone on it.
+- Tests: the format's round trip and refusals (a bad id, `null`), `Schedule::check`, the
+  template, the merge, the session (first save, Save As, undo, redo, a failed write), the
+  desktop's save to the same and another file, the command line's and the MCP's writes, and
+  the calendar key.
