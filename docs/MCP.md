@@ -262,13 +262,15 @@ exchange file exactly as `method-schedule budget` writes it (docs/EXCHANGE.md), 
 `generated` is the date to stamp it with; left out, the file has no `generated` field, so
 the result depends on the schedule alone.
 
-**`calendar_ics`** `{path, board?, sub_board?}`: `ics`, the sub-board's dated shoot days as
+**`calendar_ics`** `{path, board?, sub_board?, element?}`: `ics`, the sub-board's dated shoot days as
 an iCalendar file, as `method-schedule ics` writes it, and `days`, how many events it has.
 One event a day from the company call to the wrap, or all day when the day has no call
 time. Times are in UTC when one of the day's locations is on the map (its offset on that
 date, typed periods first), and floating otherwise. Each event's `UID` is the schedule's id (a hash of
 the title for a file not yet saved with one, decision 251), the board's id and the id of the day's day break, and its `SEQUENCE` grows with each export,
-so a later export moves the days in a calendar instead of adding them again. `DTSTAMP` is the time of the call.
+so a later export moves the days in a calendar instead of adding them again. `DTSTAMP` is the time of the call. With `element`, the days that element
+works, at their own call and wrap where set (decision 252). Days gone since an earlier export
+aren't cancelled here: the tool keeps no earlier file (the app and `ics --out` do).
 
 **`check`** `{path}`: `ok`, `problem` (why the file doesn't read or doesn't hang together,
 or null) and `canonical`. Unlike the other tools, a file that fails is a result, not an

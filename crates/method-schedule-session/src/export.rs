@@ -191,9 +191,16 @@ pub fn budget_text(s: &Schedule, sub: u32, today: Option<Date>) -> Result<String
     exchange::to_string(s, b, sb, today).map_err(|e| capitalize(&e.to_string()))
 }
 
-/// The calendar file (.ics) of sub-board `sub`'s shoot days, stamped `stamp_ms` (the
-/// host's clock, milliseconds since 1970).
-pub fn calendar_text(s: &Schedule, sub: u32, stamp_ms: u64) -> Result<String, String> {
+/// The calendar file (.ics) of sub-board `sub`'s shoot days, or of the days element
+/// `person` works (decision 252), stamped `stamp_ms` (the host's clock, milliseconds since
+/// 1970). `earlier`, the file it replaces, gives the days to cancel.
+pub fn calendar_text(
+    s: &Schedule,
+    sub: u32,
+    person: Option<u32>,
+    stamp_ms: u64,
+    earlier: Option<&str>,
+) -> Result<String, String> {
     let (b, sb) = ids(s, sub)?;
     let x = crate::view::sub_ref(s, sub)?.1;
     if x.start.is_none() {
@@ -202,7 +209,13 @@ pub fn calendar_text(s: &Schedule, sub: u32, stamp_ms: u64) -> Result<String, St
             x.name
         ));
     }
-    export::ics::schedule_ics(s, b, sb, (stamp_ms / 1000) as i64)
+    let person = person.map(method_schedule_core::model::ElementId);
+    if let Some(el) = person {
+        if s.element(el).is_none() {
+            return Err("That person isn't in the schedule any more.".to_string());
+        }
+    }
+    export::ics::schedule_ics(s, b, sb, person, (stamp_ms / 1000) as i64, earlier)
         .map_err(|e| capitalize(&e.to_string()))
 }
 

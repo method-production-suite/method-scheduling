@@ -1980,10 +1980,10 @@ const commands = {
     if (cancelled()) return { done: false, file: null };
     return { done: true, file: 'harbor - Budget Days.json' };
   },
-  export_calendar: ({ sub_board }) => {
+  export_calendar: ({ sub_board, person }) => {
     const sb = subOf(model, sub_board);
     if (!sb.start) throw `Set a start date for ${sb.name} before exporting a calendar: its days need dates.`;
-    window.__exported.push({ report: 'calendar', sub_board });
+    window.__exported.push({ report: 'calendar', sub_board, person: person ?? null });
     if (cancelled()) return { done: false, file: null };
     return { done: true, file: 'harbor - Shoot Days.ics' };
   },

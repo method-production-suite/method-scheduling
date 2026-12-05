@@ -715,10 +715,11 @@ flag on KIT for 2027-03-02 marks scene 3, that date and KIT's cell.
   starts with a UTF-8 byte order mark so Excel reads accented letters. Totals in a
   workbook are working formulas with their values cached (decisions.md, entry 95); a CSV
   has the values.
-- **Export Calendar…** writes the picked sub-board's dated shoot days as a calendar file
+- **Export Calendar…** asks whose days (every shoot day, or one cast member's, at their own
+  call and wrap) and writes the picked sub-board's dated shoot days as a calendar file
   (`.ics`), one event a day from call to wrap, the same file `method-schedule ics` writes
-  (decision 250). A calendar app imports it; importing a later export into the same calendar moves the days.
-  A day taken off the schedule stays in the calendar until you delete it there. The events
+  (decisions 250 and 252). Saving over an earlier export cancels the days gone since. A calendar app imports it; importing a later export into the same calendar moves the days.
+  The events
   key on the schedule's own id (decision 251), so renaming it changes nothing; a copy made
   with Save As has its own.
 - **Export for Budget…** writes the budget exchange file ([EXCHANGE.md](EXCHANGE.md)) for

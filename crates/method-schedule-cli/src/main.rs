@@ -115,10 +115,13 @@ schedules:
                                   exchange carries
   budget FILE [--out OUT]         budget exchange file: shoot days and element day counts
                                   (docs/EXCHANGE.md); prints it unless --out is given
-  ics FILE [--out OUT.ics]        the shoot days as a calendar file: one event per dated
+  ics FILE [--person NAME] [--out OUT.ics]
+                                  the shoot days as a calendar file: one event per dated
                                   day from call to wrap (all day without a call), in UTC
-                                  where the location is on the map; prints it unless
-                                  --out is given
+                                  where the location is on the map; --person: only the
+                                  days they work, at their own call; writing over an
+                                  earlier export cancels the days gone since; prints it
+                                  unless --out is given
   dood|oneline|elements FILE --xlsx OUT.xlsx
                                   write the report as a spreadsheet (.xlsx)
 
@@ -1157,22 +1160,52 @@ fn now_seconds() -> i64 {
 }
 
 fn ics_cmd(args: &[String]) -> Result<String, String> {
-    let path = args
-        .first()
-        .ok_or("usage: method-schedule ics FILE [--out OUT.ics]")?;
+    const USAGE: &str = "usage: method-schedule ics FILE [--person NAME] [--out OUT.ics]";
+    let path = args.first().ok_or(USAGE)?;
     let s = load(path)?;
     let (b, sb) = first(&s)?;
-    let text = method_schedule_format::export::ics::schedule_ics(&s, b, sb, now_seconds())
-        .map_err(|e| e.to_string())?;
-    if !text.contains("BEGIN:VEVENT") {
+    let person = match flag(args, "--person") {
+        Some(name) => Some(
+            s.elements
+                .iter()
+                .find(|e| e.name.eq_ignore_ascii_case(name.trim()))
+                .map(|e| e.id)
+                .ok_or(format!("no element named {name:?}"))?,
+        ),
+        None if args.iter().any(|a| a == "--person") => {
+            return Err("--person needs a name".to_string())
+        }
+        None => None,
+    };
+    let out = flag(args, "--out");
+    if out.is_none() && args.iter().any(|a| a == "--out") {
+        return Err("--out needs a file name".to_string());
+    }
+    // The export this one replaces: its days gone since come back cancelled (decision 252).
+    let earlier = out
+        .filter(|o| Path::new(o).is_file())
+        .and_then(|o| read(o).ok());
+    let text = method_schedule_format::export::ics::schedule_ics(
+        &s,
+        b,
+        sb,
+        person,
+        now_seconds(),
+        earlier.as_deref(),
+    )
+    .map_err(|e| e.to_string())?;
+    let dated = s
+        .boards
+        .iter()
+        .any(|x| x.sub_boards.iter().any(|y| y.id == sb && y.start.is_some()));
+    if !dated {
         return Err("no dated shoot days: set a start date for the sub-board first".to_string());
     }
-    match flag(args, "--out") {
+    match out {
         Some(out) => {
             write_bytes(out, text.as_bytes())?;
             Ok(format!("wrote {out}\n"))
         }
-        None if args.iter().any(|a| a == "--out") => Err("--out needs a file name".to_string()),
         None => Ok(text),
     }
 }
@@ -2537,6 +2570,63 @@ mod tests {
         assert!(run_str(&["check", &f]).is_ok());
         assert!(run_str(&["sample", &f]).is_err(), "refuses to overwrite");
         assert!(run_str(&["sample", &format!("{f}.2"), "--sheets", "0"]).is_err());
+    }
+
+    /// Decision 252: a person's calendar has only their days; writing over an earlier
+    /// export cancels the days gone since.
+    #[test]
+    fn calendars_for_a_person_and_cancelled_days() {
+        let f = temp("ics-fs");
+        fs::copy(
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../fixtures/field-station.mtsc"
+            ),
+            &f,
+        )
+        .unwrap();
+        let all = run_str(&["ics", &f]).unwrap();
+        let s = load(&f).unwrap();
+        let cast = s.cast().unwrap();
+        let who = s
+            .elements
+            .iter()
+            .find(|e| e.category == cast && e.name != s.elements[0].name)
+            .unwrap()
+            .name
+            .clone();
+        let mine = run_str(&["ics", &f, "--person", &who]).unwrap();
+        let events = |t: &str| t.matches("BEGIN:VEVENT").count();
+        assert!(events(&mine) > 0 && events(&mine) <= events(&all), "{who}");
+        assert!(run_str(&["ics", &f, "--person", "NOBODY"]).is_err());
+        // Write it, take the last day break off the board, write over it: that day comes
+        // back cancelled.
+        // Exported before the schedule had an id, then saved (it gets one): the earlier
+        // days are cancelled and the same days come back under the new key.
+        let out = temp("ics-out.ics");
+        run_str(&["ics", &f, "--out", &out]).unwrap();
+        let s = load(&f).unwrap();
+        save(&f, &s).unwrap();
+        run_str(&["ics", &f, "--out", &out]).unwrap();
+        let swapped = fs::read_to_string(&out).unwrap();
+        assert_eq!(swapped.matches("STATUS:CANCELLED").count(), events(&all));
+        // From now on only what goes is cancelled.
+        let out = temp("ics-out-2.ics");
+        run_str(&["ics", &f, "--out", &out]).unwrap();
+        assert!(!fs::read_to_string(&out).unwrap().contains("CANCELLED"));
+        let mut s = load(&f).unwrap();
+        let sub = &mut s.boards[0].sub_boards[0];
+        let at = sub
+            .strips
+            .iter()
+            .rposition(|x| matches!(x.kind, method_schedule_core::model::StripKind::DayBreak))
+            .unwrap();
+        sub.strips.remove(at);
+        save(&f, &s).unwrap();
+        run_str(&["ics", &f, "--out", &out]).unwrap();
+        let again = fs::read_to_string(&out).unwrap();
+        assert_eq!(again.matches("STATUS:CANCELLED").count(), 1, "{again}");
+        assert_eq!(events(&again), events(&all));
     }
 
     /// Decision 251: a write is a save, so a schedule gets an id on the first and keeps it;

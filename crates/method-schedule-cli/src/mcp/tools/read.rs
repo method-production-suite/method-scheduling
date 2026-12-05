@@ -253,7 +253,20 @@ pub fn tools() -> Vec<Tool> {
                           needs a start date.",
             mutating: false,
             destructive: false,
-            schema: || object(vec![path_prop(), board_prop(), sub_board_prop()], &["path"]),
+            schema: || {
+                object(
+                    vec![
+                        path_prop(),
+                        board_prop(),
+                        sub_board_prop(),
+                        (
+                            "element",
+                            id_prop("A person's calendar: only the days this element works, at their own call and wrap."),
+                        ),
+                    ],
+                    &["path"],
+                )
+            },
             run: calendar_ics,
         },
         Tool {
@@ -1126,7 +1139,13 @@ fn calendar_ics(ctx: &Ctx, a: &Args) -> ToolResult {
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs() as i64);
-    let text = method_schedule_format::export::ics::schedule_ics(s, bid, sid, stamp)
+    let person = a.u32("element").map(ElementId);
+    if let Some(el) = person {
+        if s.element(el).is_none() {
+            return Err(ToolError::invalid(format!("there is no element {}", el.0)));
+        }
+    }
+    let text = method_schedule_format::export::ics::schedule_ics(s, bid, sid, person, stamp, None)
         .map_err(|e| ToolError::io(e.to_string()))?;
     let events = text.matches("BEGIN:VEVENT").count();
     Ok(ToolOut {

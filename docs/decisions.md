@@ -6011,3 +6011,29 @@ leaves M1; if the owner wants it, it comes back as a strip height option.
   template, the merge, the session (first save, Save As, undo, redo, a failed write), the
   desktop's save to the same and another file, the command line's and the MCP's writes, and
   the calendar key.
+
+## 252. A calendar for each person, and cancelled days (2026-12-05)
+
+- **ROADMAP M5's last calendar row**: File > Export Calendar asks whose days, every shoot day
+  (the company's, as in decision 250) or one cast member's. The command line's `ics --person
+  NAME` and the MCP's `calendar_ics` with `element` do the same.
+- **A person's calendar** has only the days with a scene they are in, each with only those
+  scenes, at their own call and wrap where the Day Timeline sets one (decision 231), else the
+  company's. Its name and each event's say whose it is. Its event ids carry the element's id,
+  so a person's calendar and the company's never touch each other's events.
+- **Cancelled days**: saving an export over an earlier one (the app's Save dialog, the command
+  line's `--out`) reads the earlier file first. Each of this calendar's events in it that the
+  new export no longer has (a day taken off the schedule, a day the person no longer works)
+  is added back with `STATUS:CANCELLED`, its times and title as they were, and the new
+  `SEQUENCE`, so importing the file takes the day out of the calendar. Only this calendar's
+  events count: another schedule's, the company's in a person's file and the other way round
+  are left alone. At most 10,000; text that isn't a calendar cancels nothing.
+- **A schedule that gained its id** (decision 251) since the earlier export: that export's
+  events, keyed on the title's hash, are this calendar's too, so they come back cancelled and
+  the same days are added under the new key. The calendar ends with one set, never two.
+- **Not done**: an export saved under a new name cancels nothing, having nothing to compare
+  with; the guide says to save over the last one. The MCP tool returns the text and keeps no
+  earlier file.
+- Tests: `shoot_calendar::tests` (a person's days, scenes and own call), `export::ics::tests`
+  (a person's ids and names, cancellations, nothing twice, another calendar's left alone, the
+  id gained), the command line's (a person, a removed day cancelled, the id gained).

@@ -184,10 +184,12 @@ in days from an edit that doesn't touch them. The command line writes the same f
 
 **File > Export Calendar** writes the shoot days as a calendar file (`.ics`) that any
 calendar app imports: one event a day from the call to the wrap, or all day when the day
-has no call time, with its scenes and locations. Where a location is on the map, the times
+has no call time, with its scenes and locations. Choose every shoot day, or one cast
+member's: their calendar has only their days, at their own call and wrap. Where a location is on the map, the times
 are that place's own, so the call shows at the right moment in any time zone. Import a
-later export into the same calendar and the days move to their new dates. A day taken off
-the schedule stays in the calendar until you delete it there. Save As makes the copy a
+later export into the same calendar and the days move to their new dates. Save the export
+over the last one: a day taken off the schedule, or one a person no longer works, then
+comes back as cancelled and leaves the calendar when you import it. Save As makes the copy a
 schedule of its own, so its export is a new set of days. The command line writes the same file with `method-schedule ics`.
 
 ## Keyboard shortcuts

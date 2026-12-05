@@ -7,7 +7,7 @@
 //! a calendar in another time zone shows the call at the right moment. Without one the
 //! times are floating: the same clock reading wherever the calendar is.
 
-use crate::model::{same_name, BoardId, Error, Schedule, SubBoardId};
+use crate::model::{same_name, BoardId, ElementId, Error, Schedule, SubBoardId};
 use crate::timeline::{timelines, EntryKind};
 use crate::{Date, Eighths};
 
@@ -40,6 +40,30 @@ pub struct ShootDay {
 /// The dated shoot days of a sub-board, in order. Days with no date (the sub-board has no
 /// start date) are left out: a calendar has nowhere to put them.
 pub fn shoot_days(s: &Schedule, board: BoardId, sub: SubBoardId) -> Result<Vec<ShootDay>, Error> {
+    days_for(s, board, sub, None)
+}
+
+/// The dated shoot days one element works (decision 231): only the days with a scene they
+/// are in, each with only those scenes, and their own call and wrap where they have one,
+/// else the company's.
+pub fn person_days(
+    s: &Schedule,
+    board: BoardId,
+    sub: SubBoardId,
+    element: ElementId,
+) -> Result<Vec<ShootDay>, Error> {
+    if s.element(element).is_none() {
+        return Err(Error::Broken(format!("there is no element {}", element.0)));
+    }
+    days_for(s, board, sub, Some(element))
+}
+
+fn days_for(
+    s: &Schedule,
+    board: BoardId,
+    sub: SubBoardId,
+    who: Option<ElementId>,
+) -> Result<Vec<ShootDay>, Error> {
     let sheets = s.sheet_index();
     let mut out = Vec::new();
     for t in timelines(s, board, sub)? {
@@ -52,6 +76,9 @@ pub fn shoot_days(s: &Schedule, board: BoardId, sub: SubBoardId) -> Result<Vec<S
                 continue;
             };
             let Some(h) = sheets.get(id) else { continue };
+            if who.is_some_and(|el| !h.elements.contains(&el)) {
+                continue;
+            }
             let number = if h.scenes.trim().is_empty() {
                 crate::timeline::scene_name(h)
             } else {
@@ -67,6 +94,15 @@ pub fn shoot_days(s: &Schedule, board: BoardId, sub: SubBoardId) -> Result<Vec<S
                 locations.push(place.to_string());
             }
         }
+        if who.is_some() && scenes.is_empty() {
+            continue;
+        }
+        // Their own call and wrap where set (decision 231), else the company's.
+        let mine = who.and_then(|el| s.plan.person_call(t.day, el));
+        let call = mine.and_then(|m| m.call).or(t.call);
+        let wrap = t
+            .call
+            .map(|_| mine.and_then(|m| m.wrap).map_or(t.wrap, |w| w as i32));
         let utc_offset = locations
             .iter()
             .find_map(|l| s.plan.location(l))
@@ -82,8 +118,8 @@ pub fn shoot_days(s: &Schedule, board: BoardId, sub: SubBoardId) -> Result<Vec<S
             day: t.number,
             key: t.day.0,
             date,
-            call: t.call,
-            wrap: t.call.map(|_| t.wrap),
+            call,
+            wrap,
             locations,
             address,
             utc_offset,
@@ -161,6 +197,34 @@ mod tests {
         let pier = again.iter().find(|d| d.date == date).unwrap();
         assert_eq!(pier.utc_offset, Some(-480));
         assert_eq!(pier.address, "1 Harbor Way");
+    }
+
+    #[test]
+    fn a_person_gets_only_their_days_scenes_and_own_call() {
+        let (mut s, b, sb) = la();
+        let bo = s.elements.iter().find(|e| e.name == "BO").unwrap().id;
+        let ann = s.elements.iter().find(|e| e.name == "ANN").unwrap().id;
+        let all = shoot_days(&s, b, sb).unwrap();
+        let theirs = person_days(&s, b, sb, bo).unwrap();
+        // BO is in scene 4 alone.
+        assert_eq!(theirs.len(), 1);
+        assert_eq!(theirs[0].scenes, ["4"]);
+        let company = all.iter().find(|d| d.key == theirs[0].key).unwrap();
+        assert_eq!(theirs[0].call, company.call);
+        assert_eq!(theirs[0].wrap, company.wrap);
+        // Their own call wins on that day, and only for them.
+        let day = crate::model::StripId(theirs[0].key);
+        crate::plan::set_person_call(&mut s, day, bo, Some(5 * 60), Some(15 * 60)).unwrap();
+        let theirs = person_days(&s, b, sb, bo).unwrap();
+        assert_eq!(theirs[0].call, Some(5 * 60));
+        assert_eq!(theirs[0].wrap, Some(15 * 60));
+        let ann_day = person_days(&s, b, sb, ann)
+            .unwrap()
+            .into_iter()
+            .find(|d| d.key == theirs[0].key)
+            .unwrap();
+        assert_eq!(ann_day.call, company.call);
+        assert!(person_days(&s, b, sb, crate::model::ElementId(9999)).is_err());
     }
 
     #[test]
