@@ -20,7 +20,7 @@ use method_ical::values::{
 use method_schedule_core::model::{BoardId, Error, Schedule, SubBoardId};
 use method_schedule_core::plan::clock_text;
 use method_schedule_core::shoot_calendar::{shoot_days, ShootDay};
-use method_schedule_core::Date;
+use method_schedule_core::{Date, Eighths};
 
 /// The product line every file carries.
 pub const PRODID: &str = "-//Method Production Suite//Method Schedule//EN";
@@ -32,8 +32,8 @@ pub struct CalendarInfo<'a> {
     pub title: &'a str,
     /// The sub-board's name, when the schedule has more than one.
     pub sub_board: Option<&'a str>,
-    /// What keeps the events' `UID`s apart from other schedules' and boards': the same
-    /// for each export of the same sub-board.
+    /// What keeps the events' `UID`s apart from other schedules': the same for each
+    /// export of the same schedule. Letters, digits and `-` only.
     pub key: &'a str,
     /// When the file was made: seconds since 1970-01-01T00:00:00Z.
     pub stamp: i64,
@@ -50,10 +50,13 @@ fn wall(d: Date, minutes: i32) -> NaiveDateTime {
 }
 
 /// A UID part: letters, digits and `-` only.
-fn uid_part(s: &str) -> String {
-    s.chars()
-        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
-        .collect()
+/// The seconds a `SEQUENCE` counts from: 2026-01-01T00:00:00Z.
+const SEQUENCE_EPOCH: i64 = 1_767_225_600;
+
+/// The `SEQUENCE` of every event in an export: whole minutes since [`SEQUENCE_EPOCH`], so
+/// each later export outranks the one before and a calendar takes its times.
+fn sequence(stamp: i64) -> i64 {
+    (stamp - SEQUENCE_EPOCH).max(0) / 60
 }
 
 fn line(out: &mut String, name: &str, value: &str) {
@@ -110,8 +113,13 @@ fn description(d: &ShootDay) -> String {
         } else {
             "Scenes"
         };
+        let unit = if d.pages <= Eighths::new(1, 0).unwrap_or(d.pages) {
+            "page"
+        } else {
+            "pages"
+        };
         parts.push(format!(
-            "{label} {} ({} pages)",
+            "{label} {} ({} {unit})",
             d.scenes.join(", "),
             d.pages
         ));
@@ -141,9 +149,10 @@ pub fn shoot_days_ics(info: &CalendarInfo<'_>, days: &[ShootDay]) -> String {
         line(
             &mut out,
             "UID",
-            &format!("{}-day-{}@method-schedule", uid_part(info.key), d.day),
+            &format!("{}-{}@method-schedule", info.key, d.key),
         );
         line(&mut out, "DTSTAMP", &stamp);
+        line(&mut out, "SEQUENCE", &sequence(info.stamp).to_string());
         times(&mut out, d);
         text(
             &mut out,
@@ -169,9 +178,19 @@ pub fn shoot_days_ics(info: &CalendarInfo<'_>, days: &[ShootDay]) -> String {
     out
 }
 
+/// The part of each `UID` that keeps one schedule's events from another's: the whole
+/// title, hashed (the file keeps no id of its own), and the board's id.
+fn schedule_key(title: &str, board: BoardId) -> String {
+    format!(
+        "{}-{}",
+        crate::exchange::fnv1a64(title.trim().as_bytes()),
+        board.0
+    )
+}
+
 /// The calendar file of a sub-board's dated shoot days, stamped `stamp` (seconds since
-/// 1970). The `UID`s key on the title and the board's and sub-board's ids; the sub-board's
-/// name joins the calendar's when the schedule has more than one.
+/// 1970). The `UID`s key on a hash of the title, the board's id and each day break's id;
+/// the sub-board's name joins the calendar's when the schedule has more than one.
 pub fn schedule_ics(
     s: &Schedule,
     board: BoardId,
@@ -185,7 +204,9 @@ pub fn schedule_ics(
         .and_then(|b| b.sub_boards.iter().find(|x| x.id == sub))
         .map(|x| x.name.clone())
         .unwrap_or_default();
-    let key = format!("{}-{}-{}", s.title.trim(), board.0, sub.0);
+    // The title, hashed whole: the file keeps no id of its own. Each event adds its day
+    // break's id, which stays with the day however the board changes.
+    let key = schedule_key(&s.title, board);
     let info = CalendarInfo {
         title: &s.title,
         sub_board: several.then_some(name.as_str()),
@@ -199,11 +220,11 @@ pub fn schedule_ics(
 mod tests {
     use super::*;
     use method_ical::{ContentLine, Lines};
-    use method_schedule_core::Eighths;
 
     fn day(n: u32, date: &str) -> ShootDay {
         ShootDay {
             day: n,
+            key: 100 + n,
             date: date.parse().unwrap(),
             call: Some(7 * 60),
             wrap: Some(19 * 60),
@@ -219,7 +240,7 @@ mod tests {
         CalendarInfo {
             title: "Field Station",
             sub_board: None,
-            key: "abc 123",
+            key: "abc-123",
             stamp: 1_796_000_000,
         }
     }
@@ -270,11 +291,19 @@ mod tests {
         assert!(ics.split("\r\n").all(|l| l.len() <= 75));
         assert_eq!(
             values(&ics, "UID"),
-            [
-                "abc-123-day-1@method-schedule",
-                "abc-123-day-2@method-schedule"
-            ]
+            ["abc-123-101@method-schedule", "abc-123-102@method-schedule"]
         );
+        // 1_796_000_000 is 479,573 whole minutes after 2026-01-01; a later export outranks it.
+        assert_eq!(values(&ics, "SEQUENCE"), ["479573"; 2]);
+        let later = shoot_days_ics(
+            &CalendarInfo {
+                stamp: 1_796_000_060,
+                ..info()
+            },
+            &days,
+        );
+        assert_eq!(values(&later, "SEQUENCE"), ["479574"; 2]);
+        assert!(values(&ics, "DESCRIPTION")[0].contains("(1 5/8 pages)"));
         assert_eq!(values(&ics, "LOCATION")[0], "Pier\\, Mill\\, upper");
         assert_eq!(
             values(&ics, "SUMMARY")[1],
@@ -283,6 +312,29 @@ mod tests {
         assert_eq!(values(&ics, "DTSTAMP"), ["20261130T005320Z"; 2]);
         // The same input gives the same bytes.
         assert_eq!(ics, shoot_days_ics(&info(), &days));
+    }
+
+    #[test]
+    fn titles_in_any_script_keep_their_own_keys() {
+        let a = schedule_key("Ночь", BoardId(1));
+        let b = schedule_key("День", BoardId(1));
+        assert_ne!(a, b);
+        assert!(a.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'));
+        assert_eq!(a, schedule_key(" Ночь ", BoardId(1)));
+    }
+
+    #[test]
+    fn a_page_or_less_is_one_page() {
+        for (pages, eighths, text) in [
+            (1, 0, "(1 page)"),
+            (0, 3, "(3/8 page)"),
+            (2, 0, "(2 pages)"),
+        ] {
+            let mut d = day(1, "2027-04-12");
+            d.pages = Eighths::new(pages, eighths).unwrap();
+            let ics = shoot_days_ics(&info(), &[d]);
+            assert!(values(&ics, "DESCRIPTION")[0].contains(text), "{text}");
+        }
     }
 
     #[test]
