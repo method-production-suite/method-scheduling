@@ -16,6 +16,9 @@ use crate::{Date, Eighths};
 pub struct ShootDay {
     /// The shoot day's number on the sub-board, from 1.
     pub day: u32,
+    /// The id of the day break that closes the day: it stays with the day when days are
+    /// moved, renumbered or redated, so it keys the calendar event.
+    pub key: u32,
     pub date: Date,
     /// The company call, minutes after midnight; `None` for a day with no call time,
     /// which goes on the calendar as an all-day entry.
@@ -77,6 +80,7 @@ pub fn shoot_days(s: &Schedule, board: BoardId, sub: SubBoardId) -> Result<Vec<S
             .to_string();
         out.push(ShootDay {
             day: t.number,
+            key: t.day.0,
             date,
             call: t.call,
             wrap: t.call.map(|_| t.wrap),
@@ -107,6 +111,10 @@ mod tests {
         assert_eq!(days[0].call, Some(7 * 60));
         assert_eq!(days[0].wrap, Some(t[0].wrap));
         assert_eq!(days[1].call, Some(6 * 60));
+        // Each day is keyed by the day break that closes it, not by its number or date.
+        for (d, t) in days.iter().zip(&t) {
+            assert_eq!(d.key, t.day.0);
+        }
         let all: Vec<&String> = days.iter().flat_map(|d| &d.scenes).collect();
         assert!(all.iter().any(|x| x.as_str() == "1"));
         assert!(all.iter().any(|x| x.as_str() == "4"));

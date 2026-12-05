@@ -5969,9 +5969,13 @@ leaves M1; if the owner wants it, it comes back as a strip height option.
   into UTC, so a calendar in another zone shows the right moment. Otherwise the times float: the
   same clock reading wherever the calendar is, as the schedule means them. No `VTIMEZONE`: the
   app keeps an offset a day, not a zone's rules, and UTC carries that exactly.
-- **UIDs** are the title, the board's and sub-board's ids and the day's number, so importing a
-  later export into the same calendar moves the days rather than adding them twice. Renaming
-  the production starts a new set.
+- **UIDs** are a hash of the whole title, the board's id and the id of the day break that
+  closes the day, which stays with the day when days are moved, renumbered or redated. Every
+  event has a `SEQUENCE` of whole minutes since 2026-01-01 at the export, so each later export
+  outranks the one before and importing it moves the days rather than adding them twice
+  (MReview and MOrg on #166). The file keeps no id of its own, so renaming the production
+  still starts a new set; an id in the file would change the format and is the owner's call.
+  A day taken off the schedule is not cancelled yet: that comes with the per-person files.
 - **Not yet**: a file per person with their own call and wrap (decision 231). The export is the
   company's days.
 - A sub-board with no start date has no dated days: the app and the CLI say to set one.
