@@ -6,5 +6,5 @@
 # - the owner's override for a named release: start the reason "owner-approved override",
 #   then who approved it, when, and for which release; releases may ship it.
 # Remove a line once the version is 14 days old.
-rustls-webpki 0.103.16   # security: RUSTSEC-2026-0382, distrusted intermediates accepted (the updater's and reqwest's TLS)
-webpki-root-certs 1.0.10   # security: RUSTSEC-2026-0383, distrusted emSign intermediates in the bundled roots
+cookie 0.18.3   # security: RUSTSEC-2026-0594, private cookie nonces can repeat in processes that fork (through Tauri)
+pin-project-lite 0.2.19   # age-out 2026-12-16: every earlier version is yanked, so it cannot be pinned back
