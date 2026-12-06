@@ -20,7 +20,7 @@ commands for each step; how the build, signing and updates work is in
   cargo test --workspace --locked
   node --test crates/method-schedule-app/page-tests/
   cargo deny check
-  python3 scripts/check-crate-ages.py
+  python3 -I scripts/check-crate-ages.py --release --tag v<version>
   python3 scripts/notices.py --check
   python3 scripts/site.py --check
   python3 scripts/make-brand.py --check
