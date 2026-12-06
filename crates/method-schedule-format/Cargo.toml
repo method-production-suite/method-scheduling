@@ -13,6 +13,8 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 # The calendar export (.ics): content lines and values from method-libs.
 method-ical = { workspace = true }
+# CSV fields quoted as RFC 4180 has it (the export's CSV), from method-libs.
+method-csv = { workspace = true }
 chrono = { workspace = true }
 
 # The engine's seeded generators for the fuzz and property tests: no new crate

@@ -294,12 +294,17 @@ the location is on the map, through `method-ical` from `method-libs`. Each perso
 2026-12-05): Export Calendar asks whose days; saving over an earlier export cancels the days
 gone since.
 
+Done: CSV through `method-csv` (2026-12-05). Its field writer quotes exactly as ours did (a
+test holds the two to the same bytes on awkward text), so the CSV exports use it; our formula
+guard, tab-delimited text and byte order mark stay ours, since method-csv leaves how a value
+is written to the caller. Its reader (encoding detection, delimiter sniffing) is there for a
+list import when one comes.
+
 Next, with shared code from craft-libs (SUITE-STANDARDS.md section 9, 2026-12-05). Schedule
 is a Tauri app, so only crates with no egui, `craft-host` or `craft-ui` underneath:
 
 | Item | Size | Refs |
 |---|---|---|
-| **CSV through `craft-csv`**: our exports already write CSV (`method-schedule-format/src/export/csv.rs`); move the writer onto `craft-csv` once it is in `method-libs`, keeping every export's bytes the same (the export tests hold them). Its reader (encoding detection, delimiter sniffing) is there for a list import when one comes | S | section 9 |
 | **Spreadsheets through `craft-xlsx`** (pulled at the suite rev): our own writer (`export/xlsx.rs`) keeps its promises (text never a formula, real dates, cached totals, the same bytes each time). Check `craft-xlsx`'s writer against them; move over only if it keeps all of them, and use its reader for importing a spreadsheet either way. Its dependencies (`craft-opc`, `craft-drawingml`, `craft-sheet`, `craft-xml`) checked for egui and `craft-host` first, and `deny.toml` given craft-libs under `allow-git` | M | section 9 |
 
 **Exit**: each item ships behind its own menu entry or option, documented, with the

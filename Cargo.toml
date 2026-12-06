@@ -34,6 +34,7 @@ js-sys = "=0.3.105"
 chrono = { version = "=0.4.45", default-features = false, features = ["std"] }
 # method-libs, pinned by full commit; every method-libs crate on the same rev.
 method-ical = { git = "https://github.com/method-production-suite/method-libs", rev = "5afe7271b55fbdc3f5257825523464b1915124fc" }
+method-csv = { git = "https://github.com/method-production-suite/method-libs", rev = "5afe7271b55fbdc3f5257825523464b1915124fc" }
 
 # Smaller dev builds (suite disk rules, 2026-10-21): line tables for our own crates' panics
 # and backtraces, no debug info for dependencies.
