@@ -68,8 +68,12 @@ pub async fn save_template<R: Runtime>(
             file: None,
         });
     };
-    let path =
-        crate::export::with_extension(picked.into_path().map_err(|e| e.to_string())?, EXTENSION);
+    let Some(path) = crate::export::chosen_path(&window, picked, EXTENSION)? else {
+        return Ok(SavedDto {
+            done: false,
+            file: None,
+        });
+    };
     if state
         .lock()
         .path()

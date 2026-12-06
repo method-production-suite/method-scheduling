@@ -13,7 +13,9 @@
 use std::path::{Path, PathBuf};
 
 use tauri::{Runtime, WebviewWindow};
-use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_dialog::{
+    DialogExt, FilePath, MessageDialogButtons, MessageDialogKind, MessageDialogResult,
+};
 
 pub use method_schedule_session::export::*;
 
@@ -27,6 +29,60 @@ pub fn with_extension(mut p: PathBuf, ext: &str) -> PathBuf {
         p.as_mut_os_string().push(format!(".{ext}"));
     }
     p
+}
+
+/// Whether a save must ask before it goes on (decision 259): adding the ending changed the
+/// name, and something is already there by the new one. The Save dialog asked about the name
+/// as typed. When it can't be told, ask.
+fn must_ask(typed: &Path, path: &Path) -> bool {
+    typed != path
+        && match path.symlink_metadata() {
+            Ok(_) => true,
+            Err(e) => e.kind() != std::io::ErrorKind::NotFound,
+        }
+}
+
+const REPLACE: &str = "Replace";
+
+fn replace_question(path: &Path) -> String {
+    format!(
+        "\"{}\" already exists. Replace it? What's in it now will be lost.",
+        display_name(path)
+    )
+}
+
+/// Only the Replace button replaces: Cancel, Escape and closing the question don't.
+fn says_replace(answer: &MessageDialogResult) -> bool {
+    matches!(answer, MessageDialogResult::Custom(c) if c == REPLACE)
+}
+
+/// Where a Save dialog's answer is written: its name, ending in `ext`. Asks first when that is
+/// a file the dialog didn't ask about; `None` when the person says no. Every Save dialog's
+/// answer comes through here. Blocks, so never on the main thread.
+pub(crate) fn chosen_path<R: Runtime>(
+    window: &WebviewWindow<R>,
+    picked: FilePath,
+    ext: &str,
+) -> CmdResult<Option<PathBuf>> {
+    let typed = picked.into_path().map_err(|e| e.to_string())?;
+    let path = with_extension(typed.clone(), ext);
+    if must_ask(&typed, &path) {
+        let answer = window
+            .dialog()
+            .message(replace_question(&path))
+            .title("Replace file")
+            .kind(MessageDialogKind::Warning)
+            .buttons(MessageDialogButtons::OkCancelCustom(
+                REPLACE.into(),
+                "Cancel".into(),
+            ))
+            .parent(window)
+            .blocking_show_with_result();
+        if !says_replace(&answer) {
+            return Ok(None);
+        }
+    }
+    Ok(Some(path))
 }
 
 fn display_name(p: &Path) -> String {
@@ -90,7 +146,9 @@ pub(crate) fn save_dialog<R: Runtime>(
     let Some(picked) = dialog.blocking_save_file() else {
         return Ok(ExportOutcome::default());
     };
-    let path = with_extension(picked.into_path().map_err(|e| e.to_string())?, ext);
+    let Some(path) = chosen_path(window, picked, ext)? else {
+        return Ok(ExportOutcome::default());
+    };
     let file = write_export(open, &path, bytes)?;
     Ok(ExportOutcome {
         done: true,
@@ -165,7 +223,9 @@ pub async fn export_calendar<R: Runtime>(
     let Some(picked) = dialog.blocking_save_file() else {
         return Ok(ExportOutcome::default());
     };
-    let path = with_extension(picked.into_path().map_err(|e| e.to_string())?, "ics");
+    let Some(path) = chosen_path(&window, picked, "ics")? else {
+        return Ok(ExportOutcome::default());
+    };
     let earlier = earlier_calendar(&path);
     let bytes = {
         let s = state.lock();
@@ -420,11 +480,77 @@ mod tests {
                     before[start..].contains("set_directory("),
                     "a Save dialog in {name} with no folder"
                 );
+                // And its answer goes through the question about replacing (decision 259).
+                assert!(
+                    rest[at..]
+                        .chars()
+                        .take(400)
+                        .collect::<String>()
+                        .contains("chosen_path("),
+                    "a Save dialog in {name} that may replace a file unasked"
+                );
                 rest = &rest[at + 1..];
             }
         }
         let plan = include_str!("plan.rs");
         assert!(plan.contains("crate::export::save_dialog("));
+    }
+
+    /// A Save dialog anywhere else in the app would be missed by the test above.
+    #[test]
+    fn every_save_dialog_is_in_a_file_that_test_reads() {
+        let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let known = [
+            "export.rs",
+            "plan.rs",
+            "layouts.rs",
+            "reports.rs",
+            "app.rs",
+            "templates.rs",
+        ];
+        for f in std::fs::read_dir(src).unwrap() {
+            let f = f.unwrap().path();
+            let Ok(text) = std::fs::read_to_string(&f) else {
+                continue;
+            };
+            let shows = text.contains(concat!("save_", "file("));
+            let name = f.file_name().unwrap().to_string_lossy().into_owned();
+            assert!(!shows || known.contains(&name.as_str()), "{name}");
+        }
+    }
+
+    /// Decision 259: typing Harbor beside Harbor.mtsc asks, and only Replace replaces.
+    #[test]
+    fn a_name_completed_onto_a_file_asks() {
+        let dir = std::env::temp_dir().join(format!("ms-replace-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let ask = |typed: &str| {
+            let typed = dir.join(typed);
+            must_ask(&typed, &with_extension(typed.clone(), "mtsc"))
+        };
+        assert!(!ask("Harbor"), "nothing there");
+        std::fs::write(dir.join("Harbor.mtsc"), b"x").unwrap();
+        assert!(ask("Harbor"));
+        assert!(!ask("Harbor.mtsc"), "the dialog asked");
+        std::fs::write(dir.join("v1.2.mtsc"), b"x").unwrap();
+        assert!(ask("v1.2"));
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(dir.join("gone"), dir.join("Link.mtsc")).unwrap();
+            assert!(ask("Link"), "a link to nothing is still something");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(says_replace(&MessageDialogResult::Custom("Replace".into())));
+        for no in [
+            MessageDialogResult::Cancel,
+            MessageDialogResult::Ok,
+            MessageDialogResult::Yes,
+            MessageDialogResult::No,
+            MessageDialogResult::Custom("Cancel".into()),
+            MessageDialogResult::Custom(String::new()),
+        ] {
+            assert!(!says_replace(&no), "{no:?}");
+        }
     }
 
     #[test]
