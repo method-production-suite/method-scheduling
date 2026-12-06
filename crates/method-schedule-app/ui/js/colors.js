@@ -11,7 +11,7 @@ import { customDialog, errorLine } from './modal.js';
 const HEX = /^#[0-9a-f]{6}$/;
 
 /** The usual convention's colors (styles.css, light), shown for a value with no color set. */
-export const TONE_HEX = { 'int-day': '#ffffff', 'ext-day': '#fff4bf', 'int-night': '#d8e5fb', 'ext-night': '#d6efd6' };
+export const TONE_HEX = { 'int-day': '#ffffff', 'ext-day': '#ffe97a', 'int-night': '#a9c6f5', 'ext-night': '#9ed89e' };
 
 const valid = (c) => (typeof c === 'string' && HEX.test(c.toLowerCase()) ? c.toLowerCase() : null);
 
