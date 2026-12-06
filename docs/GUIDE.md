@@ -189,8 +189,11 @@ member's: their calendar has only their days, at their own call and wrap. Where 
 are that place's own, so the call shows at the right moment in any time zone. Import a
 later export into the same calendar and the days move to their new dates. Save the export
 over the last one: a day taken off the schedule, or one a person no longer works, then
-comes back as cancelled and leaves the calendar when you import it. The command line writes
-the same file with `method-schedule ics`.
+comes back as cancelled and leaves the calendar when you import it. Cancelling works only
+when the new export replaces the earlier file, same name in the same folder: an export saved
+anywhere else has nothing to compare with and cancels nothing. The command line writes the
+same file with `method-schedule ics`, and cancels the same way when `--out` names the earlier
+file.
 
 Each schedule keeps an id of its own, made the first time it is saved, and the calendar
 uses it. Save As makes the copy a schedule of its own, so its export is a new set of days.
