@@ -72,8 +72,10 @@ jobs:
           REF: ${{ github.ref }}
         run: |
           set -euo pipefail
-          version="$(awk '/^\[workspace.package\]/{p=1; next} /^\[/{p=0} p && /^version *=/{gsub(/[" ]/, "", $0); sub(/version=/, "", $0); print; exit}' Cargo.toml)"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+          # The version a commit's own Cargo.toml gives, read without checking it out.
+          version_at() {
+            git show "$1:Cargo.toml" | awk '/^\[workspace.package\]/{p=1; next} /^\[/{p=0} p && /^version *=/{gsub(/[" ]/, "", $0); sub(/version=/, "", $0); print}'
+          }
           # A rehearsal (SUITE-STANDARDS.md section 6): run by hand on main with no tag. It
           # builds, signs and checks main's HEAD exactly as a release would, and drafts
           # nothing. It replaces a separate weekly build before a release.
@@ -83,26 +85,41 @@ jobs:
               echo "::error::A rehearsal runs on main."
               exit 1
             fi
+            version="$(version_at "$GITHUB_SHA")"
             echo "Rehearsing v$version on main ($GITHUB_SHA)."
-            { echo "tag="; echo "ref=$GITHUB_SHA"; echo "rehearsal=true"; } >> "$GITHUB_OUTPUT"
+            { echo "tag="; echo "ref=$GITHUB_SHA"; echo "version=$version"; echo "rehearsal=true"; } >> "$GITHUB_OUTPUT"
             exit 0
           fi
           tag="${INPUT_TAG:-$REF_NAME}"
-          if [ "$tag" != "v$version" ]; then
-            echo "::error::The tag $tag is not v$version, the version in Cargo.toml."
+          # The tag's commit, from here on: every job builds this one.
+          commit="$(git rev-parse --verify --quiet "refs/tags/$tag^{commit}")" || {
+            echo "::error::There is no tag $tag."
             exit 1
-          fi
+          }
           # A tag on a side branch must not build a release.
-          if ! git merge-base --is-ancestor "$(git rev-list -n 1 "$tag")" origin/main; then
+          if ! git merge-base --is-ancestor "$commit" origin/main; then
             echo "::error::$tag points at a commit that is not on main."
             exit 1
           fi
-          { echo "tag=$tag"; echo "ref=$tag"; echo "rehearsal=false"; } >> "$GITHUB_OUTPUT"
-      - name: Every crate in the lock is at least 14 days old
-        # SUITE-STANDARDS.md section 6: before anything is built or signed, the whole
-        # Cargo.lock, not only what changed. The script has no exception list, so
-        # nothing is skipped. Build and draft both need this job.
-        run: python3 scripts/check-crate-ages.py
+          version="$(version_at "$commit")"
+          if [ "$tag" != "v$version" ]; then
+            echo "::error::The tag $tag is not v$version, the version in its Cargo.toml."
+            exit 1
+          fi
+          # Run by hand on main, this job starts on main's latest commit: the checks below
+          # must read the one being built, its Cargo.lock above all.
+          git checkout --quiet --detach "$commit"
+          { echo "tag=$tag"; echo "ref=$commit"; echo "version=$version"; echo "rehearsal=false"; } >> "$GITHUB_OUTPUT"
+      - name: Every crate in the lock is at least 14 days old, apart from security fixes
+        # SUITE-STANDARDS.md section 6: the whole Cargo.lock of the commit this run builds,
+        # before anything is built or a signing key is in reach (every other job needs this
+        # one). main may list a young crate in scripts/crate-age-exceptions.txt while it ages
+        # out, but no release builds one, and no rehearsal, which has the keys too; a listed
+        # security fix may, and so may the owner's override for this version's tag only.
+        # -I: a file beside the script must not stand in for one of Python's own modules.
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: python3 -I scripts/check-crate-ages.py --release --tag "v$VERSION"
 
   signing-probe:
     name: the update key signs
@@ -530,7 +547,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.check.outputs.tag }}
+          ref: ${{ needs.check.outputs.ref }}
           persist-credentials: false
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:

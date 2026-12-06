@@ -218,3 +218,46 @@ fn only_the_jobs_with_secrets_use_the_release_environment() {
     }
     assert_eq!(with_env, ["signing-probe", "build", "assemble"]);
 }
+
+/// Every release and rehearsal checks the ages of the crates it builds (SUITE-STANDARDS.md
+/// section 6), strictly: in the job every other needs, on the commit they build, checked out
+/// only once its tag is proved, and isolated from files beside the script.
+#[test]
+fn the_release_checks_the_crates_it_builds() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows/release.yml");
+    let workflow = std::fs::read_to_string(&path).expect("release.yml");
+    let runs: Vec<&str> = workflow
+        .lines()
+        .map(str::trim)
+        .filter(|l| l.contains("check-crate-ages.py"))
+        .collect();
+    assert_eq!(
+        runs,
+        ["run: python3 -I scripts/check-crate-ages.py --release --tag \"v$VERSION\""]
+    );
+    let blocks = job_blocks(&workflow);
+    for (job, text) in &blocks {
+        if job == "check" {
+            let at = |t: &str| text.find(t).unwrap_or_else(|| panic!("no {t}"));
+            let on_main = at("git merge-base --is-ancestor \"$commit\" origin/main");
+            let version = at("[ \"$tag\" != \"v$version\" ]");
+            let checkout = at("git checkout --quiet --detach \"$commit\"");
+            let ages = at("check-crate-ages.py");
+            assert!(on_main < checkout && version < checkout && checkout < ages);
+            assert!(at("echo \"ref=$commit\"") > checkout);
+        } else {
+            assert!(
+                text.lines()
+                    .any(|l| l == "    needs: check" || l.starts_with("    needs: [check, ")),
+                "{job} doesn't wait for check"
+            );
+            let refs = text.matches("ref: ${{").count();
+            assert_eq!(refs, text.matches("actions/checkout@").count(), "{job}");
+            assert_eq!(
+                refs,
+                text.matches("ref: ${{ needs.check.outputs.ref }}").count(),
+                "{job} builds another commit"
+            );
+        }
+    }
+}

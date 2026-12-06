@@ -30,7 +30,21 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: The crate-age script is method-libs' own
+        # One script for the suite (SUITE-STANDARDS.md section 6), kept in method-libs: this copy must
+        # match it at a commit on method-libs' main. The compare call is there because GitHub
+        # also serves a fork's commits under the repository's name.
+        env:
+          METHOD_LIBS: 538a0a727b150f7fa65d37807fec3e6516c59581
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          libs=method-production-suite/method-libs
+          status="$(gh api "repos/$libs/compare/$METHOD_LIBS...main" --jq .status)"
+          case "$status" in ahead | identical) ;; *) echo "::error::$METHOD_LIBS is not on method-libs' main"; exit 1 ;; esac
+          curl -fsSL --retry 5 "https://raw.githubusercontent.com/$libs/$METHOD_LIBS/scripts/check-crate-ages.py" | cmp - scripts/check-crate-ages.py
       - name: Check crate ages
+        # -I: a file beside the script must not stand in for one of Python's own modules.
         env:
           EVENT: ${{ github.event_name }}
         run: |
@@ -38,9 +52,9 @@ jobs:
           # A pull request: the crates it adds, against main. Main: the whole lock, so
           # nothing already in it goes unchecked.
           if [ "$EVENT" = pull_request ]; then
-            python3 scripts/check-crate-ages.py --only-changed origin/main
+            python3 -I scripts/check-crate-ages.py --only-changed origin/main
           else
-            python3 scripts/check-crate-ages.py
+            python3 -I scripts/check-crate-ages.py
           fi
   deny:
     # deny.toml: known advisories, licenses compatible with MIT OR Apache-2.0, crates.io
