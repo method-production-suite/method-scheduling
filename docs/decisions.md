@@ -6175,3 +6175,14 @@ leaves M1; if the owner wants it, it comes back as a strip height option.
   thread and the notice would never show. A test builds it.
 - Tests: the state machine, versions good and bad, every system's reasons not to check, no
   per-system `tauri.conf.json`, and one that goes online, run by hand.
+
+## 259. A save never replaces a file unasked (2026-12-06)
+
+- **The bug** (MReview): the app adds a missing ending to the name a Save dialog gives back. On
+  Linux the dialog checks the name as typed, so Harbor beside Harbor.mtsc passed its check and
+  then replaced the file.
+- **Now** every Save dialog's answer (schedules, templates, exports, layouts, PDFs, calendars)
+  goes through one place: when adding the ending changed the name and something is there by
+  the new one, the app asks. Only Replace replaces; Cancel, Escape or closing the question leaves
+  everything as it was. A name the dialog already asked about isn't asked about twice.
+- Tests: the cases above, and one that reads the code for a Save dialog that skips it.

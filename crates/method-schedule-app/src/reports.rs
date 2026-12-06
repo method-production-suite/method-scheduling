@@ -162,10 +162,13 @@ mod platform {
                     ..PrintOutcome::default()
                 });
             };
-            Some(crate::export::with_extension(
-                picked.into_path().map_err(|e| e.to_string())?,
-                "pdf",
-            ))
+            let Some(path) = crate::export::chosen_path(&window, picked, "pdf")? else {
+                return Ok(PrintOutcome {
+                    supported: true,
+                    ..PrintOutcome::default()
+                });
+            };
+            Some(path)
         } else {
             None
         };

@@ -147,7 +147,9 @@ pub async fn export_layouts<R: Runtime>(
     let Some(picked) = dialog.blocking_save_file() else {
         return Ok(ExportOutcome::default());
     };
-    let path = crate::export::with_extension(picked.into_path().map_err(|e| e.to_string())?, EXT);
+    let Some(path) = crate::export::chosen_path(&window, picked, EXT)? else {
+        return Ok(ExportOutcome::default());
+    };
     let file = crate::export::write_export(open.as_deref(), &path, &d.bytes)?;
     Ok(ExportOutcome {
         done: true,

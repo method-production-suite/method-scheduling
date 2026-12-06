@@ -21,7 +21,6 @@ use crate::clipboard;
 use crate::docs::Doc;
 use crate::elements;
 use crate::explain::ExplainDto;
-use crate::export::with_extension;
 use crate::redflags;
 use crate::safety_app::{self, Safety};
 use crate::session::{self, Session};
@@ -359,10 +358,10 @@ fn save<R: Runtime>(window: &WebviewWindow<R>, state: &AppState, save_as: bool) 
             let Some(picked) = dialog.blocking_save_file() else {
                 return Ok(false);
             };
-            with_extension(
-                picked.into_path().map_err(|e| e.to_string())?,
-                session::EXTENSION,
-            )
+            match crate::export::chosen_path(window, picked, session::EXTENSION)? {
+                Some(p) => p,
+                None => return Ok(false),
+            }
         }
     };
     crate::windows::refuse_if_open_elsewhere(window.app_handle(), &path, window.label())?;
@@ -2126,15 +2125,15 @@ mod tests {
         );
         assert_eq!(safe_file_stem(" .. "), "Untitled");
         assert_eq!(
-            with_extension(PathBuf::from("/x/harbor"), session::EXTENSION),
+            crate::export::with_extension(PathBuf::from("/x/harbor"), session::EXTENSION),
             PathBuf::from("/x/harbor.mtsc")
         );
         assert_eq!(
-            with_extension(PathBuf::from("/x/harbor.MTSC"), session::EXTENSION),
+            crate::export::with_extension(PathBuf::from("/x/harbor.MTSC"), session::EXTENSION),
             PathBuf::from("/x/harbor.MTSC")
         );
         assert_eq!(
-            with_extension(PathBuf::from("/x/v1.2"), session::EXTENSION),
+            crate::export::with_extension(PathBuf::from("/x/v1.2"), session::EXTENSION),
             PathBuf::from("/x/v1.2.mtsc")
         );
     }
