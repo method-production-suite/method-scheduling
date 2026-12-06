@@ -344,7 +344,8 @@ mod tests {
     /// the same dates back.
     #[test]
     fn available_dates_become_flags_and_come_back() {
-        let cases: &[(&[(&str, &str)], usize, &[(&str, &str)])] = &[
+        type Runs = &'static [(&'static str, &'static str)];
+        let cases: &[(Runs, usize, Runs)] = &[
             (
                 &[("2027-05-03", "2027-05-07")],
                 2,
