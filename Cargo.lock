@@ -1822,6 +1822,7 @@ dependencies = [
  "method-schedule-format",
  "method-schedule-session",
  "reqwest",
+ "rustls",
  "semver",
  "serde",
  "serde_json",

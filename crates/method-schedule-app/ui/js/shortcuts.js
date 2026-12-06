@@ -174,7 +174,7 @@ export const SHORTCUTS = [
   { id: 'help.report_bug', label: 'Open a new bug report in the browser, with the version filled in', scope: 'menu' },
   { id: 'help.licenses', label: 'Read the licenses and the third-party notices', scope: 'menu' },
   { id: 'help.suite', label: 'Open methodproduction.com, the Method Production Suite', scope: 'menu' },
-  { id: 'help.check_updates', label: 'Check now for a newer version (macOS)', scope: 'menu' },
+  { id: 'help.check_updates', label: 'Check now for a newer version', scope: 'menu' },
   { id: 'help.auto_updates', label: 'Check for a newer version now and then, on its own (on unless turned off)', scope: 'menu' },
 
   // Keys a pane answers itself (listed for the shortcut sheet)

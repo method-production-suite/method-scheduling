@@ -23,8 +23,13 @@
 //!
 //! It is inactive (no timer, no network; a check the user asks for says why) while
 //! `tauri.conf.json` carries no public key, which is until the owner makes the key
-//! (decision 197 kept updates off until the repository is public), and on Windows and
-//! Linux, whose updates come later. The only hosts it may reach are the endpoint's and, for
+//! (decision 197 kept updates off until the repository is public).
+//!
+//! On Windows and Linux (decision 258) nothing is downloaded or installed: the same timer,
+//! switch and menu item read the manifest's `version` and nothing else from it, and a newer
+//! one shows as "Method Schedule 0.10.0 is available" with Download, which opens the website.
+//!
+//! The only hosts it may reach are the endpoint's and, for
 //! GitHub, its two download hosts, over https, redirects included.
 
 use std::path::{Path, PathBuf};
@@ -53,6 +58,8 @@ pub const CHECK_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
 const TICK: Duration = Duration::from_secs(30);
 /// A check that takes longer gives up.
 const CHECK_TIMEOUT: Duration = Duration::from_secs(30);
+/// The most of the manifest the notice reads: no `latest.json` is near this.
+const MAX_MANIFEST: usize = 1 << 20;
 /// A download that takes longer gives up (and is tried again next time).
 const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(20 * 60);
 
@@ -95,11 +102,14 @@ pub enum Phase {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Said {
+    /// A check the user asked for found a newer version, which the notice shows.
+    Newer,
     /// A check the user asked for found nothing newer.
     Current,
     /// A check (or its download) the user asked for didn't work.
     Failed,
-    /// The user asked, but this copy doesn't update itself (no key yet, or not macOS).
+    /// The user asked, but this copy doesn't update itself (no key yet, or a system with
+    /// no builds).
     Unavailable,
     /// Restart to Update couldn't install; the update is still ready.
     InstallFailed,
@@ -120,11 +130,16 @@ pub enum Start {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Machine {
     pub phase: Phase,
+    /// On Windows and Linux: the newer version the last check that worked found.
+    pub out: Option<String>,
 }
 
 impl Default for Machine {
     fn default() -> Self {
-        Machine { phase: Phase::Idle }
+        Machine {
+            phase: Phase::Idle,
+            out: None,
+        }
     }
 }
 
@@ -164,6 +179,28 @@ impl Machine {
                 (false, manual.then_some(Said::Failed))
             }
         }
+    }
+
+    /// A check that only says what is out finished (Windows and Linux): `Ok(Some(v))` found
+    /// version `v`, `Ok(None)` nothing newer. One that didn't work leaves a notice already
+    /// showing as it was. Returns what to tell a user who asked.
+    pub fn announced(&mut self, found: Result<Option<String>, ()>) -> Option<Said> {
+        let Phase::Checking { manual } = self.phase else {
+            return None;
+        };
+        self.phase = Phase::Idle;
+        let said = match found {
+            Ok(v) => {
+                self.out = v;
+                if self.out.is_some() {
+                    Said::Newer
+                } else {
+                    Said::Current
+                }
+            }
+            Err(()) => Said::Failed,
+        };
+        manual.then_some(said)
     }
 
     /// The download finished (`ok`: downloaded and its signature checked).
@@ -211,6 +248,10 @@ impl Machine {
     /// What the page is told.
     pub fn status(&self, automatic: bool, available: bool, said: Option<Said>) -> Status {
         let (phase, version, manual) = match &self.phase {
+            // A quiet check doesn't hide what the last one found.
+            Phase::Idle | Phase::Checking { manual: false } if self.out.is_some() => {
+                ("available", self.out.clone(), false)
+            }
             Phase::Idle => ("idle", None, false),
             Phase::Checking { manual } => ("checking", None, *manual),
             Phase::Downloading { version, manual } => {
@@ -233,7 +274,8 @@ impl Machine {
 /// What the page hears (`update-status`, `update_status`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Status {
-    /// "idle", "checking", "downloading", "ready" or "installing".
+    /// "idle", "checking", "downloading", "ready", "installing", or "available" (Windows
+    /// and Linux: a newer version to download from the website).
     pub phase: &'static str,
     /// The update's version, once one was found.
     pub version: Option<String>,
@@ -243,19 +285,25 @@ pub struct Status {
     pub said: Option<Said>,
     /// Automatic checks are on.
     pub automatic: bool,
-    /// This copy can update itself.
+    /// This copy checks for updates.
     pub available: bool,
 }
 
-/// Why this copy can't update itself: `None` when it can. No public key (until the owner
-/// makes one), a system other than macOS, or a missing or non-https endpoint all mean no
-/// checks at all.
+/// On these systems the app says a newer version is out and never downloads it (decision 258).
+pub fn announces(os: &str) -> bool {
+    matches!(os, "windows" | "linux")
+}
+
+/// Why this copy can't check for updates: `None` when it can. A system there are no builds
+/// for, no public key on one that installs updates, or a missing or non-https endpoint all
+/// mean no checks at all.
 pub fn unavailable_reason(pubkey: &str, endpoints: &[String], os: &str) -> Option<String> {
-    if pubkey.trim().is_empty() {
-        return Some("no updater key yet".into());
-    }
-    if os != "macos" {
+    if os != "macos" && !announces(os) {
         return Some("updates on this system come later".into());
+    }
+    // Only an update that is installed has a signature to check.
+    if !announces(os) && pubkey.trim().is_empty() {
+        return Some("no updater key yet".into());
     }
     if endpoints.is_empty() {
         return Some("no update endpoint".into());
@@ -360,6 +408,10 @@ pub struct Updates {
     settings_file: Option<PathBuf>,
     /// Why this copy can't update itself (`None`: it can).
     unavailable: Option<String>,
+    /// Windows and Linux: say a newer version is out, and no more.
+    announces: bool,
+    /// The manifest's address.
+    endpoint: String,
     hosts: Vec<String>,
     /// What's New is to be shown once (decided at the start).
     whats_new_due: Mutex<bool>,
@@ -441,6 +493,8 @@ pub fn init<R: Runtime>(app: &AppHandle<R>) {
         settings_file,
         hosts: allowed_hosts(&endpoints),
         unavailable,
+        announces: announces(std::env::consts::OS),
+        endpoint: endpoints.first().cloned().unwrap_or_default(),
         whats_new_due: Mutex::new(due),
         current,
     });
@@ -507,6 +561,60 @@ async fn fetch<R: Runtime>(
     Ok(update)
 }
 
+/// The notice's own client: the updater's rules (https, its hosts, its time limit).
+fn notice_client(hosts: Vec<String>) -> Result<reqwest::Client, String> {
+    // As the plugin does before its own: without a provider, building a client panics, and a
+    // check would die on its thread without a word.
+    if rustls::crypto::CryptoProvider::get_default().is_none() {
+        let _ = rustls::crypto::ring::default_provider().install_default();
+    }
+    reqwest::Client::builder()
+        .user_agent("Method-Schedule")
+        .https_only(true)
+        .timeout(CHECK_TIMEOUT)
+        .redirect(redirect_policy(hosts))
+        .build()
+        .map_err(|e| e.to_string())
+}
+
+/// The manifest at `endpoint`, read for a version newer than `current` (Windows and Linux).
+async fn newer_version(
+    endpoint: &str,
+    hosts: Vec<String>,
+    current: &str,
+) -> Result<Option<String>, String> {
+    let mut res = notice_client(hosts)?
+        .get(endpoint)
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    if !res.status().is_success() {
+        return Err(format!("the server said {}", res.status()));
+    }
+    let mut body = Vec::new();
+    while let Some(part) = res.chunk().await.map_err(|e| e.to_string())? {
+        if body.len() + part.len() > MAX_MANIFEST {
+            return Err("the manifest is too big".into());
+        }
+        body.extend_from_slice(&part);
+    }
+    newer_in(&body, current)
+}
+
+/// The version in a manifest, when it's a release newer than `current`. It isn't signed, so it
+/// is only a hint: it comes back as three numbers, and all it does is show a link of our own.
+fn newer_in(manifest: &[u8], current: &str) -> Result<Option<String>, String> {
+    #[derive(Deserialize)]
+    struct Only {
+        version: String,
+    }
+    let only: Only = serde_json::from_slice(manifest).map_err(|e| e.to_string())?;
+    let found = semver::Version::parse(&only.version).map_err(|e| e.to_string())?;
+    let current = semver::Version::parse(current).map_err(|e| e.to_string())?;
+    let plain = semver::Version::new(found.major, found.minor, found.patch);
+    Ok((found.pre.is_empty() && plain > current).then(|| plain.to_string()))
+}
+
 /// One check, then the download if it found something. Blocks: run it on a thread of its
 /// own. `manual`: the user asked (Help > Check for Updates).
 pub fn check_now<R: Runtime>(app: &AppHandle<R>, manual: bool) {
@@ -520,6 +628,16 @@ pub fn check_now<R: Runtime>(app: &AppHandle<R>, manual: bool) {
     let start = lock(&updates.machine).start_check(manual);
     tell(app, None);
     if start != Start::Check {
+        return;
+    }
+    if updates.announces {
+        let found = tauri::async_runtime::block_on(newer_version(
+            &updates.endpoint,
+            updates.hosts.clone(),
+            &updates.current,
+        ));
+        let said = lock(&updates.machine).announced(found.map_err(|_| ()));
+        tell(app, said);
         return;
     }
     let found = tauri::async_runtime::block_on(fetch(app, updates.hosts.clone()));
@@ -711,7 +829,7 @@ mod tests {
     }
 
     #[test]
-    fn no_key_or_not_macos_means_no_checks() {
+    fn what_means_no_checks() {
         let ep = vec![ENDPOINT.to_string()];
         assert_eq!(
             unavailable_reason("", &ep, "macos").as_deref(),
@@ -721,8 +839,14 @@ mod tests {
             unavailable_reason("  ", &ep, "macos").as_deref(),
             Some("no updater key yet")
         );
-        assert!(unavailable_reason("KEY", &ep, "windows").is_some());
-        assert!(unavailable_reason("KEY", &ep, "linux").is_some());
+        for os in ["windows", "linux"] {
+            assert_eq!(unavailable_reason("", &ep, os), None);
+            assert!(unavailable_reason("", &[], os).is_some());
+            assert!(
+                unavailable_reason("", &["http://example.com/latest.json".into()], os).is_some()
+            );
+        }
+        assert!(unavailable_reason("KEY", &ep, "freebsd").is_some());
         assert!(unavailable_reason("KEY", &[], "macos").is_some());
         assert!(
             unavailable_reason("KEY", &["http://example.com/latest.json".into()], "macos")
@@ -807,5 +931,81 @@ mod tests {
             unavailable_reason(key, &[ENDPOINT.to_string()], "macos"),
             None
         );
+        // Nothing changes it for one system.
+        for os in ["windows", "linux", "macos"] {
+            let file = format!("{}/tauri.{os}.conf.json", env!("CARGO_MANIFEST_DIR"));
+            assert!(!Path::new(&file).exists(), "{file}");
+        }
+    }
+
+    /// Decision 258: what is out is said, stays said, and is never downloaded.
+    #[test]
+    fn windows_and_linux_say_what_is_out() {
+        let mut m = Machine::default();
+        let seen = |m: &Machine| {
+            let s = m.status(true, true, None);
+            (s.phase, s.version)
+        };
+        let out = ("available", Some("0.10.0".to_string()));
+        m.start_check(false);
+        assert_eq!(m.announced(Ok(Some("0.10.0".into()))), None);
+        assert_eq!(seen(&m), out);
+        assert!(!m.is_ready() && m.start_install().is_none());
+        // A quiet check, under way or failed, leaves it there.
+        assert_eq!(m.start_check(false), Start::Check);
+        assert_eq!(seen(&m), out);
+        assert_eq!(m.announced(Err(())), None);
+        assert_eq!(seen(&m), out);
+        // So does one that was asked for, which says it failed.
+        m.start_check(true);
+        assert_eq!(seen(&m).0, "checking");
+        assert_eq!(m.announced(Err(())), Some(Said::Failed));
+        assert_eq!(seen(&m), out);
+        m.start_check(true);
+        assert_eq!(m.announced(Ok(Some("0.10.0".into()))), Some(Said::Newer));
+        m.start_check(true);
+        assert_eq!(m.announced(Ok(None)), Some(Said::Current));
+        assert_eq!(seen(&m), ("idle", None));
+    }
+
+    #[test]
+    fn only_a_newer_release_counts() {
+        let newer = |v: &str, now: &str| {
+            newer_in(
+                serde_json::json!({ "version": v }).to_string().as_bytes(),
+                now,
+            )
+        };
+        assert_eq!(newer("0.10.0", "0.9.0"), Ok(Some("0.10.0".into())));
+        assert_eq!(newer("0.9.0", "0.9.0"), Ok(None));
+        assert_eq!(newer("0.8.0", "0.9.0"), Ok(None));
+        assert_eq!(newer("0.10.0-beta.1", "0.9.0"), Ok(None));
+        assert_eq!(newer("0.10.0", "0.10.0-beta.1"), Ok(Some("0.10.0".into())));
+        assert_eq!(newer("0.10.0+words", "0.9.0"), Ok(Some("0.10.0".into())));
+        for bad in ["", "v0.10.0", "0.10", "<b>0.10.0</b>", "latest"] {
+            assert!(newer(bad, "0.9.0").is_err(), "{bad}");
+        }
+        for bad in ["", "[]", "{}", "{\"version\": 1}", "<html>"] {
+            assert!(newer_in(bad.as_bytes(), "0.9.0").is_err(), "{bad}");
+        }
+    }
+
+    /// Building the client needs a TLS provider: without one it panics.
+    #[test]
+    fn the_notice_can_make_its_request() {
+        assert!(notice_client(allowed_hosts(&[ENDPOINT.to_string()])).is_ok());
+    }
+
+    /// The real thing, by hand: `cargo test -p method-schedule-app the_release_is_seen --
+    /// --ignored`.
+    #[test]
+    #[ignore = "goes online"]
+    fn the_release_is_seen() {
+        let hosts = allowed_hosts(&[ENDPOINT.to_string()]);
+        let ask = |now| {
+            tauri::async_runtime::block_on(newer_version(ENDPOINT, hosts.clone(), now)).unwrap()
+        };
+        assert!(ask("0.1.0").is_some());
+        assert_eq!(ask("999.0.0"), None);
     }
 }

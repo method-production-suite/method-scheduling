@@ -1,6 +1,7 @@
 // In-app updates in the page (src/updater.rs, decision 213): a quiet "Update ready" with
 // Restart to Update at the right of the footer once an update has downloaded, the answer to
-// a check the user asked for in the status line, and What's New once after an update. The
+// a check the user asked for in the status line, and What's New once after an update. On Windows
+// and Linux it says a newer version is available, with Download (decision 258). The
 // page never talks to the updater plugin itself: three commands of ours and the
 // `update-status` event.
 
@@ -15,10 +16,14 @@ export function initUpdates(ctx) {
   const box = $('update-ready');
   const label = $('update-label');
   $('btn-update-restart').addEventListener('click', () => invoke('update_restart').catch((e) => ctx.say(e, true)));
+  $('btn-update-download').addEventListener('click', () => invoke('open_link', { which: 'download' }).catch((e) => ctx.say(e, true)));
   const show = (s) => {
     if (!s) return;
-    box.hidden = s.phase !== 'ready';
-    label.textContent = s.version ? `Update ready: ${s.version}` : 'Update ready';
+    const out = s.phase === 'available';
+    box.hidden = !out && s.phase !== 'ready';
+    $('btn-update-restart').hidden = out;
+    $('btn-update-download').hidden = !out;
+    label.textContent = out ? `Method Schedule ${s.version} is available` : s.version ? `Update ready: ${s.version}` : 'Update ready';
     const m = updateMessage(s);
     if (m) ctx.say(m.text, m.error);
   };

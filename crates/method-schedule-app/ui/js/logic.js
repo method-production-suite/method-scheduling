@@ -1039,6 +1039,7 @@ const UPDATE_SAID = {
  */
 export function updateMessage(s) {
   if (!s) return null;
+  if (s.said === 'newer') return { text: `Method Schedule ${s.version} is available.`, error: false };
   if (s.said && UPDATE_SAID[s.said]) return { text: UPDATE_SAID[s.said], error: s.said === 'failed' || s.said === 'install-failed' };
   if (s.phase === 'installing') return { text: 'Installing the update…', error: false };
   if (!s.manual) return null;

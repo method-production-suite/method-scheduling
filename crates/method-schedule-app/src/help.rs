@@ -116,11 +116,15 @@ pub fn bug_report_url(version: &str, os: &str) -> String {
     url
 }
 
+/// The website's downloads, for the update notice on Windows and Linux (decision 258).
+pub const DOWNLOAD: &str = "https://methodschedule.com/#download";
+
 /// The address behind one of Help's links, by name; no other address can be opened.
 pub fn link(which: &str, version: &str) -> Result<String, String> {
     match which {
         "website" => Ok(WEBSITE.to_string()),
         "suite" => Ok(SUITE.to_string()),
+        "download" => Ok(DOWNLOAD.to_string()),
         "bug" => Ok(bug_report_url(version, std::env::consts::OS)),
         _ => Err("That isn't a link the app opens.".to_string()),
     }
@@ -145,7 +149,7 @@ fn open_external(url: &str) -> Result<(), String> {
 }
 
 /// Help > Report a Bug, Help > methodproduction.com and About's website: opens a link from
-/// the fixed list (`website`, `suite`, `bug`) in the browser.
+/// the fixed list (`website`, `suite`, `bug`, and `download` for the update notice) in the browser.
 #[tauri::command]
 pub fn open_link<R: Runtime>(app: tauri::AppHandle<R>, which: String) -> CmdResult<()> {
     let url = link(&which, &app.package_info().version.to_string())?;
@@ -189,7 +193,7 @@ pub fn whats_new<R: Runtime>(app: tauri::AppHandle<R>) -> WhatsNew {
 #[cfg(test)]
 mod tests {
     /// Report a Bug's address carries the version and the computer and nothing else, and
-    /// Help opens only its three links (decision 212).
+    /// the app opens only its fixed links (decision 212).
     #[test]
     fn help_links_are_a_fixed_list_and_the_bug_report_says_only_the_version() {
         assert_eq!(
@@ -208,6 +212,12 @@ mod tests {
             link("suite", "0.1.0").unwrap(),
             "https://methodproduction.com"
         );
+        assert_eq!(
+            link("download", "0.1.0").unwrap(),
+            "https://methodschedule.com/#download"
+        );
+        // The place on the page it names.
+        assert!(include_str!("../../../site/index.html").contains("id=\"download\""));
         assert!(link("bug", "0.1.0").unwrap().starts_with(NEW_ISSUE));
         for other in ["", "https://example.com", "file:///etc/passwd", "WEBSITE"] {
             assert!(link(other, "0.1.0").is_err(), "{other}");
