@@ -6112,7 +6112,8 @@ leaves M1; if the owner wants it, it comes back as a strip height option.
   note (the type is added when the schedule has none). A soft flag, another type or one with a
   note was made for a reason of its own: it is never touched (MOrg), and the dialog lists it as
   staying. A flag that is already right stays. The dialog says what it will add and take off
-  first; one undo step.
+  first; one undo step. When the flags leave no date at all the dialog has none to show, so it
+  says so and changes nothing until someone types.
 - **Elements only**: a scene's Location field has no dates of its own. A location that needs
   them can be an element, in a category of its own.
 - Tests: every date of a year in and out for each shape of run and back again, only its own
