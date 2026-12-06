@@ -307,7 +307,7 @@ is a Tauri app, so only crates with no egui, `craft-host` or `craft-ui` undernea
 
 | Item | Size | Refs |
 |---|---|---|
-| **Reading a spreadsheet through `craft-xlsx`** (pulled at the suite rev), when an import from a spreadsheet is wanted (an element or cast list). Checked 2026-12-05: it reads workbooks (and `.xlsb`) and has helpers to rewrite parts of one, but no writer for a new workbook, so our own writer (`export/xlsx.rs`) stays: it keeps its promises (text never a formula, real dates, cached totals, the same bytes each time). Its dependencies have no egui, `craft-host` or `craft-ui` (`craft-opc`, `craft-zip` with `zip` 9 and `flate2`, `craft-xml` with `quick-xml` 0.41, `craft-drawingml` with `kurbo` and `chrono`, `craft-sheet`), so a Tauri app may take it; `deny.toml` would add craft-libs under `allow-git` | M | section 9 |
+| **Reading a spreadsheet**, when an import from one is wanted (an element or cast list): compare a maintained crates.io crate, our own code and `craft-xlsx` then (the owner, 2026-12-06: any source is fine). Our own writer stays, and moves to `method-sheet` in `method-libs` (the suite's shared copy of it) after the next release | M | section 9 |
 
 **Exit**: each item ships behind its own menu entry or option, documented, with the
 exchange at version 1 read by Method Budget.
