@@ -18,7 +18,7 @@ use method_schedule_core::solar::Sun;
 use method_schedule_core::timeline::{
     past_wrap, past_wrap_in, push_past_wrap, timelines, EntryKind,
 };
-use method_schedule_core::{fdx, fountain, Schedule};
+use method_schedule_core::Schedule;
 use serde_json::{json, Map, Value};
 
 use super::super::files::{self, edit, load, Edited};
@@ -805,20 +805,8 @@ fn revise_script(ctx: &Ctx, a: &Args) -> ToolResult {
     let bytes = files::read_file(&real, &shown)?;
     let text = files::text(&bytes, &shown)?;
     let tags = a.opt_bool("tags").unwrap_or(false);
-    let is_fdx = real
-        .extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case("fdx"));
-    let script = match (is_fdx, tags) {
-        (true, true) => fdx::parse_with_tags(&text),
-        (true, false) => fdx::parse(&text),
-        (false, true) => {
-            return Err(ToolError::invalid(
-                "production tags come only from .fdx files",
-            ))
-        }
-        (false, false) => Ok(fountain::parse_with(&text, super::lines_per_page(a))),
-    }
-    .map_err(|e| ToolError::invalid(format!("{shown}: {e}")))?;
+    let script = super::read_script(&real, &text, tags, super::lines_per_page(a))
+        .map_err(|e| ToolError::invalid(format!("{shown}: {e}")))?;
     let e = edit(ctx, a, |s| {
         let cast = s.cast_or_add();
         let r = revise(

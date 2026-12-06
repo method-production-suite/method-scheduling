@@ -180,6 +180,17 @@ the whole schedule, and one of just the days it reports, so the budget can tell 
 in days from an edit that doesn't touch them. The command line writes the same file with
 `method-schedule budget`. The format is docs/EXCHANGE.md, version 1.
 
+## Breakdown tags from Storyteller
+
+**Plan > Import Script with Tags** takes a Storyteller scenes file (`.mscenes`) as well as a
+tagged Final Draft file. The props, wardrobe, vehicles, background and the rest tagged in
+Storyteller go on each scene's sheet, in the category of the same name (a new one when the
+schedule has none), with a quantity such as 12 background where Storyteller has one. Import
+again after the writers change the script: new tags are added and none is taken off, and a
+quantity you set here stays. Each element remembers which Storyteller tag it came from, so
+Storyteller's name wins: an element renamed there is renamed here, and one you renamed here
+gets Storyteller's name back. Rename it in Storyteller to keep a name.
+
 ## Shoot days in a calendar
 
 **File > Export Calendar** writes the shoot days as a calendar file (`.ics`) that any

@@ -555,6 +555,9 @@ struct FileElement {
     board_id: Option<String>,
     #[serde(default, skip_serializing_if = "is_false")]
     board_id_locked: bool,
+    /// The Storyteller tag it came from (decision 253); left out when none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    story_id: Option<String>,
     /// Left off the board on its own (behavior note 21). Omitted when it matches its
     /// category's `exclude_from_board`, the default a new element gets (decision 120): so
     /// an older file, where a category's switch left every one of its elements off,
@@ -1470,6 +1473,7 @@ fn out_schedule(s: &Schedule) -> FileSchedule {
                 name: e.name.clone(),
                 board_id: e.board_id.clone(),
                 board_id_locked: e.board_id_locked,
+                story_id: e.story_id.clone(),
                 exclude_from_board: {
                     let default = s.category(e.category).is_some_and(|c| c.exclude_from_board);
                     (e.exclude_from_board != default).then_some(e.exclude_from_board)
@@ -1860,6 +1864,7 @@ fn in_schedule(f: FileSchedule) -> Result<Schedule, FormatError> {
                 name: e.name,
                 board_id: e.board_id,
                 board_id_locked: e.board_id_locked,
+                story_id: e.story_id,
                 exclude_from_board: e.exclude_from_board.unwrap_or_else(|| {
                     category_excluded.get(&e.category).copied().unwrap_or(false)
                 }),
@@ -2806,6 +2811,23 @@ pub(crate) mod tests {
         let back = from_str(&text).unwrap();
         assert!(back.red_flag_types.is_empty());
         assert_eq!(to_string(&back), text);
+    }
+
+    /// Decision 253: an element's Storyteller id reads and writes back; a malformed one, or
+    /// one on two elements, is refused; a file without any reads as before.
+    #[test]
+    fn an_elements_storyteller_id_round_trips_and_is_checked() {
+        let mut s = sample();
+        s.elements[0].story_id = Some("t-1".into());
+        let text = to_string(&s);
+        assert!(text.contains("\"story_id\": \"t-1\""));
+        let back = from_str(&text).unwrap();
+        assert_eq!(back.elements[0].story_id.as_deref(), Some("t-1"));
+        assert_eq!(to_string(&back), text);
+        assert!(from_str(&text.replacen("\"t-1\"", "\"t 1\"", 1)).is_err());
+        assert!(from_str(&text.replacen("\"t-1\"", "null", 1)).is_err());
+        s.elements[1].story_id = Some("t-1".into());
+        assert!(from_str(&to_string(&s)).is_err());
     }
 
     /// Decision 251: the schedule's id reads and writes back; one that isn't 32 lowercase

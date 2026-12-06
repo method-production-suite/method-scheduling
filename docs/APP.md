@@ -88,7 +88,10 @@ flag on KIT for 2027-03-02 marks scene 3, that date and KIT's cell.
   Draft (`.fdx`) file and adds one strip per scene to the end of the Boneyard, with the
   speaking characters as Cast elements (decisions.md, entry 8). A Fountain script is
   paginated at **Fountain lines per page** from Settings (56 unless changed, 7 lines an
-  eighth; entry 195); a Final Draft file keeps its own lengths. An untitled schedule that
+  eighth; entry 195); a Final Draft file keeps its own lengths. Plan > Import Script with Tags
+  also brings in a tagged `.fdx` file's production tags or a Storyteller `.mscenes` file's
+  breakdown tags, each element keeping its Storyteller id so a rename there renames it here
+  (entry 253). An untitled schedule that
   hasn't been touched takes the script's title. Saves suggest the working extension
   `.mtsc`; Open also accepts `.json`.
   **Save as Template…** writes the schedule's setup (categories, elements and their
@@ -1340,7 +1343,7 @@ differs from the one last saved, so undoing back to the saved state is clean.
 | `copy_settle` | `name` | null: not offered again in this window until it changes |
 | `backup_list` | | `{file, backups: [{name, label, changes}]}`, newest first; `changes` null when one can't be read |
 | `revert_to_backup` | `name` (a backup's file name from `backup_list`) | the view, with a notice |
-| `import_script_tags` | shows the Open dialog (`.fdx`) | the view with a notice, or null when cancelled (Plan menu; decisions.md, IMP-04) |
+| `import_script_tags` | shows the Open dialog (`.fdx`, `.mscenes`) | the view with a notice, or null when cancelled (Plan menu; decisions.md, IMP-04 and entry 253) |
 | `revise_pick` | `tags`; shows the Open dialog | `{token, file, matched, changed, added, omitted, lines}`, the revision worked out on a copy, or null when cancelled |
 | `revise_apply` | `token` | the view: the revision merged as one undo step, recorded as the next draft when it changed anything; an omitted scene's strip (and its report lines) carry `omitted` and are drawn struck |
 | `conflicts_data` | | `[{key, what, base, ours, theirs, taken, date, go}]`, the merge conflicts kept for review, oldest first; `go` as What Changed's, left out for something no longer there (decisions.md, entry 238) |

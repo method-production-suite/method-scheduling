@@ -7,7 +7,7 @@
 
 use serde::Deserialize;
 
-use method_schedule_core::fountain::{scene_from_heading, ImportedScript, IntExt};
+use method_schedule_core::fountain::{scene_from_heading, ImportedScript, ImportedTag, IntExt};
 use method_schedule_core::Eighths;
 
 /// The file's `format`.
@@ -59,6 +59,50 @@ struct Scene {
     summary: Option<String>,
     #[serde(default)]
     act: Option<String>,
+    /// Breakdown tags (decision 253): read leniently, one at a time, so one bad tag never
+    /// refuses the file.
+    #[serde(default)]
+    tags: Vec<serde_json::Value>,
+}
+
+/// The most tags one scene may carry.
+const MAX_TAGS: usize = 2_000;
+/// The longest category or name a tag may have, in characters.
+const MAX_TAG_TEXT: usize = 100;
+
+/// One breakdown tag as agreed with Storyteller (decision 253):
+/// `{"id", "category", "name", "quantity"?}`. `None` for a malformed id, category or name,
+/// or a cast tag (cast comes from `cast` and `nonspeaking`); a bad quantity is ignored.
+fn read_tag(v: &serde_json::Value) -> Option<ImportedTag> {
+    let text = |k: &str| {
+        v.get(k)
+            .and_then(|x| x.as_str())
+            .map(str::trim)
+            .filter(|t| {
+                !t.is_empty() && t.chars().count() <= MAX_TAG_TEXT && !t.contains(['\n', '\r'])
+            })
+    };
+    let id = v
+        .get("id")
+        .and_then(|x| x.as_str())
+        .filter(|i| method_schedule_core::model::story_id_ok(i))?;
+    let category = text("category")?;
+    let name = text("name")?;
+    if method_schedule_core::revise::is_cast_name(category) {
+        return None;
+    }
+    // A quantity out of range or not a whole number is ignored, the tag kept (MReview).
+    let quantity = v
+        .get("quantity")
+        .and_then(|q| q.as_u64())
+        .filter(|q| (2..=9999).contains(q))
+        .map(|q| q as u32);
+    Some(ImportedTag {
+        category: category.to_string(),
+        name: name.to_string(),
+        id: Some(id.to_string()),
+        quantity,
+    })
 }
 
 fn clean(s: Option<String>) -> String {
@@ -134,6 +178,29 @@ pub fn parse(text: &str) -> Result<ImportedScript, String> {
             (_, s) => s,
         };
         scene.page = scene.extra.script_page.parse().unwrap_or(0);
+        if !s.omitted {
+            let mut seen = std::collections::HashSet::new();
+            for v in s.tags.iter().take(MAX_TAGS) {
+                match read_tag(v) {
+                    Some(t) => {
+                        // The same id twice in a scene: the first counts.
+                        if seen.insert(t.id.clone()) {
+                            scene.tags.push(t);
+                        }
+                    }
+                    None => {
+                        let cast = v
+                            .get("category")
+                            .and_then(|c| c.as_str())
+                            .is_some_and(method_schedule_core::revise::is_cast_name);
+                        if !cast {
+                            out.skipped_tags += 1;
+                        }
+                    }
+                }
+            }
+            out.skipped_tags += s.tags.len().saturating_sub(MAX_TAGS);
+        }
         out.scenes.push(scene);
     }
     Ok(out)
@@ -144,6 +211,76 @@ mod tests {
     use super::*;
 
     const FILE: &str = include_str!("../../../fixtures/scripts/field-station-sample.mscenes");
+
+    /// A file with one scene carrying `tags`, as `json!` values.
+    fn tagged(tags: serde_json::Value, omitted: bool) -> String {
+        serde_json::json!({
+            "format": FORMAT,
+            "version": 1,
+            "title": "ZTEST",
+            "scenes": [{
+                "index": 1, "number": "1", "heading": "INT. HUT - DAY", "page": "1",
+                "eighths": 8, "cast": ["MARA"], "omitted": omitted, "tags": tags,
+            }],
+        })
+        .to_string()
+    }
+
+    /// Decision 253: breakdown tags as agreed with Storyteller; bad ones are skipped and
+    /// counted, cast tags are skipped (cast comes from `cast`), the first of an id counts.
+    #[test]
+    fn reads_breakdown_tags_and_skips_bad_ones() {
+        use serde_json::json;
+        let text = tagged(
+            json!([
+                {"id": "t-1", "category": "Hand props", "name": "RADIO"},
+                {"id": "t-2", "category": "Background", "name": "HIKERS", "quantity": 12},
+                {"id": "t-1", "category": "Hand props", "name": "RADIO AGAIN"},
+                {"id": "c-1", "category": "Cast", "name": "MARA"},
+                {"id": "bad id", "category": "Hand props", "name": "X"},
+                {"id": "t-3", "category": "", "name": "X"},
+                {"id": "t-4", "category": "Wardrobe", "name": "COAT", "quantity": 1},
+                {"id": "t-5", "category": "Wardrobe", "name": "LINE\nBREAK"},
+                {"category": "Wardrobe", "name": "NO ID"},
+                {"id": "t-6", "category": "Wardrobe", "name": "BOOTS", "quantity": "many"},
+                "not an object",
+            ]),
+            false,
+        );
+        let s = parse(&text).unwrap();
+        let tags = &s.scenes[0].tags;
+        assert_eq!(
+            tags.iter()
+                .map(|t| (
+                    t.id.as_deref().unwrap(),
+                    t.category.as_str(),
+                    t.name.as_str(),
+                    t.quantity
+                ))
+                .collect::<Vec<_>>(),
+            [
+                ("t-1", "Hand props", "RADIO", None),
+                ("t-2", "Background", "HIKERS", Some(12)),
+                ("t-4", "Wardrobe", "COAT", None),
+                ("t-6", "Wardrobe", "BOOTS", None),
+            ]
+        );
+        // bad id, empty category, a line break, no id, not an object.
+        assert_eq!(s.skipped_tags, 5);
+        // An omitted scene carries none.
+        let s = parse(&tagged(
+            json!([{"id": "t-1", "category": "Props", "name": "R"}]),
+            true,
+        ))
+        .unwrap();
+        assert!(s.scenes[0].tags.is_empty());
+        // A file without tags reads as before.
+        assert!(parse(FILE)
+            .unwrap()
+            .scenes
+            .iter()
+            .all(|x| x.tags.is_empty()));
+    }
 
     #[test]
     fn reads_storytellers_pages_and_the_rest() {

@@ -6037,3 +6037,35 @@ leaves M1; if the owner wants it, it comes back as a strip height option.
 - Tests: `shoot_calendar::tests` (a person's days, scenes and own call), `export::ics::tests`
   (a person's ids and names, cancellations, nothing twice, another calendar's left alone, the
   id gained), the command line's (a person, a removed day cancelled, the id gained).
+
+## 253. Breakdown tags from Storyteller, and each element's Storyteller id (2026-12-05)
+
+- **The owner's call**, through MOrg. The question as he saw it: "Breakdown tagging: you tag
+  props, wardrobe, vehicles and so on in Storyteller's scenes, and Method Schedule picks them
+  up for its breakdown. It adds tags to Storyteller's file (older Storyteller versions open it
+  fine and keep the tags, they just can't show them) and has Schedule remember each element's
+  Storyteller id so a rename updates the same element (an addition to Schedule's file too).
+  Build it as recommended?" His answer: "Yes, build it (Recommended)". Storyteller's record is
+  its decision 31 (`docs/research/breakdown-tagging.md`), with our answers in it.
+- **The shape**, agreed with MStory: each `.mscenes` scene's `tags`,
+  `[{"id", "category", "name", "quantity"?}]` (EXCHANGE.md has the limits). Read leniently:
+  a bad tag is skipped and counted in the notice, never refusing the file; a cast tag is
+  skipped (cast comes from `cast`); the same id twice in a scene counts once.
+- **When**: only when tags are asked for, as with an `.fdx` file: Import Script with Tags now
+  takes `.mscenes` too, and so do a revision with tags, the command line's `--tags` and the
+  MCP's `tags`. (The MCP's script tools read `.mscenes` as Fountain before this; fixed.)
+- **Matching**: by the element's `story_id` first, then by name in the category, which takes
+  the id when it has none. A rename in Storyteller renames the element when the name is free
+  in its category; a category changed there doesn't move it. A re-import adds tags and never
+  takes one off.
+- **Quantity**: set on the sheet when the element is new there or its quantity is still 1, so
+  a count set by hand stays. One out of range is ignored and the tag kept (MReview on #172).
+- **Merging**: two copies can each give one id to a different element (each imported the tag
+  by name into an element of its own). The merge keeps it on ours, else the first, takes it
+  off the other and says so in its notes, so the result still passes `Schedule::check`.
+- **The file**: `story_id` on an element, left out when none; one element per id
+  (`Schedule::check`). A merge treats it as any element field. Pasting or copying elements
+  doesn't carry it (they are made by name). Files with one don't open in 0.9.0 or earlier.
+- Tests: the format's round trip and refusals, the `.mscenes` reader (good, bad, cast,
+  repeated, omitted), matching by id (rename, a taken name, a category change, an id on
+  another element, quantities by hand), and the MCP's import of a tagged `.mscenes` file.

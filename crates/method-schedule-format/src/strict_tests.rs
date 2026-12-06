@@ -54,6 +54,7 @@ pub(crate) fn everything() -> Schedule {
         e.images = vec!["images/tove.jpg".into()];
         e.notes = "Allergic to cats".into();
         e.board_id_locked = true;
+        e.story_id = Some("tag-tove".into());
     }
     let walkers = s.add_element(crowd, "Dock workers").unwrap();
     s.element_mut(walkers).unwrap().exclude_from_board = false;

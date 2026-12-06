@@ -55,6 +55,11 @@ const TAG_NAMES: &[(&str, &str)] = &[
     ("music", "Sound and music"),
 ];
 
+/// Whether a tag's category names the cast ("Cast", "Cast members"), without regard to case.
+pub fn is_cast_name(category: &str) -> bool {
+    CAST_NAMES.iter().any(|c| same_name(c, category))
+}
+
 /// The category a tag goes in: the cast category for a cast name; the one with its name;
 /// else our default category a usual breakdown name stands for, when the schedule has it
 /// ([`TAG_NAMES`]); else a new one with its name.
@@ -72,8 +77,44 @@ fn tag_category(s: &mut Schedule, name: &str) -> CategoryId {
     ours.unwrap_or_else(|| s.add_category(name))
 }
 
-/// Tags `sheet` with `tags`, making elements and categories as needed. Returns the
-/// elements newly on the sheet.
+/// The element a tag stands for (decision 253): the one with its Storyteller id, renamed
+/// to the tag's name when that changed and the name is free in its category; else the one
+/// of its name in its category, which takes the id when it has none; else a new one, with
+/// the id. A category changed in Storyteller doesn't move an element matched by id.
+fn tag_element(s: &mut Schedule, t: &ImportedTag) -> Result<ElementId, Error> {
+    let id = t.id.as_deref().filter(|i| crate::model::story_id_ok(i));
+    if let Some(found) = id.and_then(|i| {
+        s.elements
+            .iter()
+            .find(|e| e.story_id.as_deref() == Some(i))
+            .map(|e| e.id)
+    }) {
+        let now = s.element(found).map(|e| e.name.clone()).unwrap_or_default();
+        if now != t.name.trim() {
+            // A name another element already has stays as it was: renaming is best effort.
+            let _ = s.rename_element(found, &t.name);
+        }
+        return Ok(found);
+    }
+    let cat = tag_category(s, &t.category);
+    let el = match s.element_named(cat, &t.name) {
+        Some(e) => e,
+        None => s.add_element(cat, &t.name)?,
+    };
+    if let Some(i) = id {
+        let taken = s.elements.iter().any(|e| e.story_id.as_deref() == Some(i));
+        if let Some(e) = s.elements.iter_mut().find(|e| e.id == el) {
+            if e.story_id.is_none() && !taken {
+                e.story_id = Some(i.to_string());
+            }
+        }
+    }
+    Ok(el)
+}
+
+/// Tags `sheet` with `tags`, making elements and categories as needed, and sets each
+/// tag's quantity on the sheet when it has one (decision 253). Returns the elements newly
+/// on the sheet.
 pub fn apply_tags(
     s: &mut Schedule,
     sheet: SheetId,
@@ -81,15 +122,23 @@ pub fn apply_tags(
 ) -> Result<Vec<ElementId>, Error> {
     let mut out = Vec::new();
     for t in tags {
-        let cat = tag_category(s, &t.category);
-        let el = match s.element_named(cat, &t.name) {
-            Some(e) => e,
-            None => s.add_element(cat, &t.name)?,
-        };
+        let el = tag_element(s, t)?;
         let h = s.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
-        if !h.elements.contains(&el) {
+        let new_here = !h.elements.contains(&el);
+        if new_here {
             // Its linked elements come too, as when tagging by hand (behavior note 04).
             out.extend(s.tag_with_links(sheet, el)?);
+        }
+        // A quantity set by hand here is never replaced: only a new tag, or one still at 1.
+        if let Some(q) = t
+            .quantity
+            .filter(|q| (2..=crate::model::MAX_QUANTITY).contains(q))
+        {
+            let h = s.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
+            let (count, daily) = h.quantity(el);
+            if new_here || count == 1 {
+                s.set_quantity(sheet, el, q, daily)?;
+            }
         }
     }
     Ok(out)
@@ -273,6 +322,7 @@ pub fn revise(
         let part = ImportedScript {
             title: None,
             scenes: new_scenes,
+            skipped_tags: 0,
         };
         out.added = if with_tags {
             import_tagged(s, &part, cast)?
@@ -447,6 +497,78 @@ pub fn revision_text(s: &Schedule, r: &Revision) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn story_tag(id: &str, category: &str, name: &str, quantity: Option<u32>) -> ImportedTag {
+        ImportedTag {
+            category: category.into(),
+            name: name.into(),
+            id: Some(id.into()),
+            quantity,
+        }
+    }
+
+    /// Decision 253: a Storyteller tag finds its element by id first, renames it when the
+    /// name changed, takes an element of its name that has no id, never moves an element
+    /// to another category, and sets a quantity without replacing one set by hand.
+    #[test]
+    fn storyteller_tags_match_by_id_and_keep_hand_quantities() {
+        use crate::model::Sheet;
+        let mut s = Schedule::with_default_categories("T");
+        let h = s.add_sheet(Sheet::default());
+        let props = s.category_named("Hand props").unwrap();
+        let old = s.add_element(props, "RADIO").unwrap();
+        // The name match takes the id.
+        apply_tags(&mut s, h, &[story_tag("t-1", "Hand props", "radio", None)]).unwrap();
+        assert_eq!(s.element(old).unwrap().story_id.as_deref(), Some("t-1"));
+        // Renamed in Storyteller: the same element, renamed.
+        apply_tags(
+            &mut s,
+            h,
+            &[story_tag("t-1", "Hand props", "HAND RADIO", None)],
+        )
+        .unwrap();
+        assert_eq!(s.element(old).unwrap().name, "HAND RADIO");
+        // Moved to another category there: stays where it is.
+        apply_tags(
+            &mut s,
+            h,
+            &[story_tag("t-1", "Set dressing", "HAND RADIO", None)],
+        )
+        .unwrap();
+        assert_eq!(s.element(old).unwrap().category, props);
+        // A rename to a name another element has: kept as it was.
+        let other = s.add_element(props, "MAP").unwrap();
+        apply_tags(&mut s, h, &[story_tag("t-1", "Hand props", "map", None)]).unwrap();
+        assert_eq!(s.element(old).unwrap().name, "HAND RADIO");
+        // An element of the name that has another id is matched by name but keeps its id.
+        s.elements
+            .iter_mut()
+            .find(|e| e.id == other)
+            .unwrap()
+            .story_id = Some("t-9".into());
+        let new = apply_tags(&mut s, h, &[story_tag("t-2", "Hand props", "MAP", None)]).unwrap();
+        assert_eq!(new, [other], "matched by name and put on the sheet");
+        assert_eq!(s.element(other).unwrap().story_id.as_deref(), Some("t-9"));
+        assert!(s.check().is_ok());
+        // Quantities: a new tag's is set; one set by hand stays.
+        let bg = s.category_named("Background").unwrap();
+        apply_tags(
+            &mut s,
+            h,
+            &[story_tag("t-3", "Background", "HIKERS", Some(12))],
+        )
+        .unwrap();
+        let hikers = s.element_named(bg, "HIKERS").unwrap();
+        assert_eq!(s.sheet(h).unwrap().quantity(hikers).0, 12);
+        s.set_quantity(h, hikers, 20, true).unwrap();
+        apply_tags(
+            &mut s,
+            h,
+            &[story_tag("t-3", "Background", "HIKERS", Some(15))],
+        )
+        .unwrap();
+        assert_eq!(s.sheet(h).unwrap().quantity(hikers).0, 20);
+    }
     use crate::fountain::parse;
     use crate::model::{Place, StripKind};
 
@@ -711,6 +833,7 @@ Hello.
         let tag = ImportedTag {
             category: "Cast".into(),
             name: "ANN".into(),
+            ..ImportedTag::default()
         };
         let h = t.add_sheet(crate::model::Sheet::default());
         assert_eq!(apply_tags(&mut t, h, &[tag]).unwrap(), [ann, cup]);

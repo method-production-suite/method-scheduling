@@ -655,6 +655,9 @@ pub struct Element {
     /// Cast numbers and the like. Letters allowed; unique within the category.
     pub board_id: Option<String>,
     pub board_id_locked: bool,
+    /// The id Storyteller gives the tag this element came from (decision 253), so a rename
+    /// there renames it here on the next import. Unique in the schedule; [`story_id_ok`].
+    pub story_id: Option<String>,
     /// Left off the board on its own, whatever its category says (behavior note 21):
     /// excluded when this or its category's setting is on.
     pub exclude_from_board: bool,
@@ -2204,6 +2207,18 @@ pub fn new_schedule_id(seed: &str) -> String {
     format!("{a:016x}{b:016x}")
 }
 
+/// The longest Storyteller tag id an element keeps.
+pub const MAX_STORY_ID: usize = 64;
+
+/// Whether `id` is a Storyteller tag id as an element keeps one (decision 253): 1 to
+/// [`MAX_STORY_ID`] ASCII letters, digits, `-` and `_`.
+pub fn story_id_ok(id: &str) -> bool {
+    (1..=MAX_STORY_ID).contains(&id.len())
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
 /// Whether `id` is a schedule id as the file keeps one: 32 lowercase hex digits.
 pub fn valid_schedule_id(id: &str) -> bool {
     id.len() == 32
@@ -2397,6 +2412,7 @@ impl Schedule {
             name: name.trim().to_string(),
             board_id,
             board_id_locked: false,
+            story_id: None,
             // The category's setting is a default for new elements (decision 120).
             exclude_from_board: cat.exclude_from_board,
             rules: cat.defaults,
@@ -4561,6 +4577,21 @@ impl Schedule {
                     .any(|o| o.builtin.as_ref() == Some(k))
                 {
                     return broken(format!("two red flag types are built in as {}", k.key()));
+                }
+            }
+        }
+        // Storyteller tag ids (decision 253): well formed, and one element each.
+        let mut story_ids = HashSet::new();
+        for e in &self.elements {
+            if let Some(id) = &e.story_id {
+                if !story_id_ok(id) {
+                    return broken(format!(
+                        "element {:?} has a bad Storyteller id {id:?}",
+                        e.name
+                    ));
+                }
+                if !story_ids.insert(id.as_str()) {
+                    return broken(format!("Storyteller id {id:?} is on two elements"));
                 }
             }
         }
