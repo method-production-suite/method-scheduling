@@ -350,6 +350,45 @@ mod tests {
         s.check().unwrap();
     }
 
+    /// Decision 253: the shape Storyteller writes (its #202; MStory's sample, invented):
+    /// each tag lands in our category of its name, with its quantity and Storyteller's id,
+    /// one element for an id tagged in two scenes; a rename there renames it here.
+    #[test]
+    fn storytellers_tagged_sample_imports_with_ids_and_quantities() {
+        let text = include_str!("../../../fixtures/scripts/storyteller-tags.mscenes");
+        let script = parse(text).unwrap();
+        assert_eq!(script.skipped_tags, 0);
+        let mut s = method_schedule_core::Schedule::with_default_categories("Harbor Fog");
+        let cast = s.cast_or_add();
+        let sheets = method_schedule_core::revise::import_tagged(&mut s, &script, cast).unwrap();
+        s.check().unwrap();
+        let find = |s: &method_schedule_core::Schedule, cat: &str, name: &str| {
+            let c = s.category_named(cat).unwrap();
+            s.element_named(c, name).unwrap()
+        };
+        let fishermen = find(&s, "Background", "Fishermen");
+        let nets = find(&s, "Hand props", "Nets");
+        let fog = find(&s, "Practical effects", "Fog");
+        for (el, id) in [(fishermen, "e1"), (nets, "e3"), (fog, "e2")] {
+            assert_eq!(s.element(el).unwrap().story_id.as_deref(), Some(id));
+        }
+        let one = s.sheet(sheets[0]).unwrap();
+        assert_eq!(one.quantity(fishermen).0, 12);
+        assert!(one.elements.contains(&fog));
+        let two = s.sheet(sheets[1]).unwrap();
+        assert!(
+            two.elements.contains(&nets),
+            "one element for e3 in both scenes"
+        );
+        assert_eq!(s.elements.iter().filter(|e| e.name == "Nets").count(), 1);
+        // Renamed in Storyteller, imported again: the same element, renamed.
+        let renamed = parse(&text.replace("\"Nets\"", "\"Trawl nets\"")).unwrap();
+        let h = sheets[1];
+        method_schedule_core::revise::apply_tags(&mut s, h, &renamed.scenes[1].tags).unwrap();
+        assert_eq!(s.element(nets).unwrap().name, "Trawl nets");
+        s.check().unwrap();
+    }
+
     /// Reads `text` and, when it reads, imports it into a fresh schedule: neither may
     /// panic, and an import that succeeds leaves a schedule that passes `check`.
     fn reads_and_imports_sanely(text: &str, why: &str) {

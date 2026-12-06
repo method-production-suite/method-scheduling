@@ -1,0 +1,35 @@
+{
+  "format": "method-script-scenes",
+  "version": 1,
+  "title": "Harbor Fog",
+  "generated": "2026-12-05",
+  "scenes": [
+    {
+      "index": 1,
+      "number": "1",
+      "heading": "EXT. HARBOR - DAWN",
+      "int_ext": "EXT",
+      "set": "HARBOR",
+      "time": "DAWN",
+      "page": "1",
+      "eighths": 6,
+      "cast": ["INES"],
+      "tags": [
+        {"id": "e1", "category": "Background", "name": "Fishermen", "quantity": 12},
+        {"id": "e3", "category": "Hand props", "name": "Nets"},
+        {"id": "e2", "category": "Practical effects", "name": "Fog"}
+      ]
+    },
+    {
+      "index": 2,
+      "number": "2",
+      "heading": "INT. NET SHED - DAY",
+      "page": "1",
+      "eighths": 3,
+      "cast": ["INES"],
+      "tags": [
+        {"id": "e3", "category": "Hand props", "name": "Nets"}
+      ]
+    }
+  ]
+}
