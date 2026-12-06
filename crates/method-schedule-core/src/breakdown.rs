@@ -7,7 +7,7 @@
 //! rows on a copy and says everything that would be new. Nothing is taken off, renamed or
 //! merged: a new name close to one already there is pointed out, for the person to judge.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use crate::fountain::ImportedTag;
 use crate::model::{same_name, CategoryId, ElementId, Error, Schedule, SheetId};
@@ -18,6 +18,8 @@ pub const MAX_NEW_CATEGORIES: usize = 40;
 pub const MAX_NEW_ELEMENTS: usize = 5_000;
 /// The longest category or element name an answer may give, in characters.
 pub const MAX_NAME: usize = 100;
+/// How much comparing of names is done: pairs, by one's words times the other's.
+const MAX_WORK: usize = 20_000_000;
 /// The most close names pointed out.
 const MAX_CLOSE: usize = 50;
 /// How many of each kind of problem a refusal lists before it says how many more.
@@ -49,6 +51,8 @@ pub struct Row {
     /// Which row of the answer, for messages.
     pub line: usize,
     pub key: String,
+    /// The scene number the answer gives, if it has one: checked, never used.
+    pub scene: Option<String>,
     pub category: String,
     pub element: String,
     /// More than one.
@@ -77,6 +81,8 @@ pub struct Additions {
     pub new_elements: Vec<(String, Vec<String>)>,
     /// New names close to another: `Radio (Hand props) is close to HAND RADIO (Hand props)`.
     pub close: Vec<String>,
+    /// Scene numbers that aren't their keys', when there are a few.
+    pub warnings: Vec<String>,
     /// Rows whose element was on its scene already.
     pub already: usize,
 }
@@ -104,6 +110,45 @@ fn shown(t: &str) -> String {
     } else {
         format!("\u{201c}{cut}\u{201d}")
     }
+}
+
+/// Where the answer gives scene numbers, they should be these scenes': a warning for a few that
+/// aren't, or `Err` when most aren't, since keys are small and any two schedules share some.
+fn check_numbers(s: &Schedule, rows: &[Row]) -> Result<Vec<String>, String> {
+    let tidy = |t: &str| {
+        let t = t.trim();
+        match t.get(..5) {
+            Some(w) if w.eq_ignore_ascii_case("scene") => t[5..].trim().to_string(),
+            _ => t.to_string(),
+        }
+    };
+    let mut seen = HashSet::new();
+    let (mut checked, mut wrong) = (0, Vec::new());
+    for r in rows {
+        let Some(h) = parse_key(&r.key).and_then(|id| s.sheet(id)) else {
+            continue;
+        };
+        let said = tidy(r.scene.as_deref().unwrap_or_default());
+        let is = tidy(&h.scenes);
+        if said.is_empty() || is.is_empty() || !seen.insert((h.id, said.to_lowercase())) {
+            continue;
+        }
+        checked += 1;
+        if !same_name(&said, &is) {
+            wrong.push(format!("{} (scene {is}) says {}", key(h.id), shown(&said)));
+        }
+    }
+    if checked >= 2 && wrong.len() * 2 > checked {
+        return Err("Most of its scene numbers are other scenes' here, so it looks like another schedule's breakdown.".into());
+    }
+    Ok(if wrong.is_empty() {
+        Vec::new()
+    } else {
+        vec![format!(
+            "Some scene numbers don't match their keys, and the keys were used: {}",
+            listed(&wrong)
+        )]
+    })
 }
 
 /// The rows as tags for each scene, each element once a scene, or why not, a line each.
@@ -170,6 +215,10 @@ pub fn plan(s: &Schedule, rows: &[Row]) -> Result<Result<Additions, Vec<String>>
         Ok(t) => t,
         Err(no) => return Ok(Err(no)),
     };
+    let warnings = match check_numbers(s, rows) {
+        Ok(w) => w,
+        Err(no) => return Ok(Err(vec![no])),
+    };
     // Tried on a copy, so what it says is what it does: linked elements come too.
     let mut x = s.clone();
     for (sheet, t) in &tags {
@@ -184,6 +233,7 @@ pub fn plan(s: &Schedule, rows: &[Row]) -> Result<Result<Additions, Vec<String>>
         .filter(|e| !old_elements.contains(&e.id))
         .collect();
     let mut out = Additions {
+        warnings,
         new_categories: x
             .categories
             .iter()
@@ -295,23 +345,38 @@ fn words(name: &str) -> Vec<String> {
         .collect()
 }
 
+/// A name, ready to compare.
+struct Name {
+    words: Vec<String>,
+    /// The words run together, and that without its digits.
+    joined: String,
+    letters: String,
+    long: bool,
+}
+
+impl Name {
+    fn new(name: &str) -> Name {
+        let words = words(name);
+        let joined = words.concat();
+        Name {
+            letters: joined.chars().filter(|c| !c.is_numeric()).collect(),
+            long: joined.chars().count() >= 5,
+            words,
+            joined,
+        }
+    }
+}
+
 /// Whether two names may well be one thing: the same words, one's words all in the other, or
-/// one letter apart.
-fn close(a: &[String], b: &[String]) -> bool {
-    if a.is_empty() || b.is_empty() {
+/// one letter apart. RADIO 1 and RADIO 2 are two things on purpose.
+fn close(a: &Name, b: &Name) -> bool {
+    if a.words.is_empty() || b.words.is_empty() {
         return false;
     }
-    let within = |x: &[String], y: &[String]| x.iter().all(|w| y.contains(w));
-    if within(a, b) || within(b, a) {
-        return true;
-    }
-    let (x, y) = (a.concat(), b.concat());
-    // RADIO 1 and RADIO 2 are two things on purpose.
-    let letters = |t: &str| t.chars().filter(|c| !c.is_numeric()).collect::<String>();
-    if letters(&x) == letters(&y) {
-        return false;
-    }
-    x.chars().count() >= 5 && y.chars().count() >= 5 && one_apart(&x, &y)
+    let within = |x: &Name, y: &Name| x.words.iter().all(|w| y.words.contains(w));
+    within(a, b)
+        || within(b, a)
+        || (a.long && b.long && a.letters != b.letters && one_apart(&a.joined, &b.joined))
 }
 
 /// One letter changed, added or left out.
@@ -334,57 +399,70 @@ fn close_names<'a>(
     category: &dyn Fn(CategoryId) -> &'a str,
 ) -> Vec<String> {
     let fresh: HashSet<ElementId> = new.iter().map(|e| e.id).collect();
-    let all: Vec<_> = x.elements.iter().map(|e| (e, words(&e.name))).collect();
-    let hints = |w: &[String]| -> Vec<String> {
-        let c: Vec<char> = w.concat().chars().collect();
-        let ends = (c.len() >= 5).then(|| {
+    let all: Vec<_> = x.elements.iter().map(|e| (e, Name::new(&e.name))).collect();
+    let hints = |n: &Name| -> HashSet<String> {
+        let c: Vec<char> = n.joined.chars().collect();
+        let ends = n.long.then(|| {
             [
                 format!("<{}", c[..2].iter().collect::<String>()),
                 format!(">{}", c[c.len() - 2..].iter().collect::<String>()),
             ]
         });
-        w.iter()
+        n.words
+            .iter()
             .cloned()
             .chain(ends.into_iter().flatten())
             .collect()
     };
     let mut near: HashMap<String, Vec<usize>> = HashMap::new();
-    for (i, (_, w)) in all.iter().enumerate() {
-        for h in hints(w) {
+    for (i, (_, n)) in all.iter().enumerate() {
+        for h in hints(n) {
             near.entry(h).or_default().push(i);
         }
     }
     let cast = x.cast();
     let mut out = Vec::new();
-    let mut done = HashSet::new();
-    for (i, (e, w)) in all.iter().enumerate() {
+    let mut left = MAX_WORK;
+    let mut unfinished = false;
+    'names: for (i, (e, n)) in all.iter().enumerate() {
         if !fresh.contains(&e.id) {
             continue;
         }
-        for h in hints(w) {
-            for &j in near.get(&h).into_iter().flatten().take(400) {
-                let (o, ow) = &all[j];
-                // Two new names once; a cast member's own wardrobe or car isn't the person.
-                let people = (Some(e.category) == cast) != (Some(o.category) == cast);
-                if i == j || people || !close(w, ow) || !done.insert((i.min(j), i.max(j))) {
-                    continue;
-                }
-                if same_name(&e.name, &o.name) {
-                    out.push(format!(
-                        "{} is in both {} and {}",
-                        e.name,
-                        category(e.category),
-                        category(o.category)
-                    ));
-                } else {
-                    out.push(format!(
-                        "{} ({}) is close to {} ({})",
-                        e.name,
-                        category(e.category),
-                        o.name,
-                        category(o.category)
-                    ));
-                }
+        // Each name once, however many hints they share; two new names once.
+        let others: BTreeSet<usize> = hints(n)
+            .iter()
+            .filter_map(|h| near.get(h))
+            .flat_map(|v| v.iter().take(400).copied())
+            .filter(|j| *j != i && (*j > i || !fresh.contains(&all[*j].0.id)))
+            .collect();
+        for j in others {
+            let (o, on) = &all[j];
+            let work = n.words.len() * on.words.len();
+            if work > left {
+                unfinished = true;
+                break 'names;
+            }
+            left -= work;
+            // A cast member's own wardrobe or car isn't the person.
+            let people = (Some(e.category) == cast) != (Some(o.category) == cast);
+            if people || !close(n, on) {
+                continue;
+            }
+            if same_name(&e.name, &o.name) {
+                out.push(format!(
+                    "{} is in both {} and {}",
+                    e.name,
+                    category(e.category),
+                    category(o.category)
+                ));
+            } else {
+                out.push(format!(
+                    "{} ({}) is close to {} ({})",
+                    e.name,
+                    category(e.category),
+                    o.name,
+                    category(o.category)
+                ));
             }
         }
     }
@@ -392,6 +470,9 @@ fn close_names<'a>(
     if more > 0 {
         out.truncate(MAX_CLOSE);
         out.push(format!("And {more} more"));
+    }
+    if unfinished {
+        out.push("There are too many names to compare them all".into());
     }
     out
 }
@@ -405,6 +486,7 @@ mod tests {
         Row {
             line,
             key: key(sheet),
+            scene: None,
             category: category.into(),
             element: element.into(),
             quantity: q,
@@ -518,7 +600,7 @@ mod tests {
 
     #[test]
     fn close_names_are_pointed_out_and_never_merged() {
-        let pairs = |a: &str, b: &str| close(&words(a), &words(b));
+        let pairs = |a: &str, b: &str| close(&Name::new(a), &Name::new(b));
         for (a, b) in [
             ("RADIO", "Hand radio"),
             ("Radios", "radio"),
@@ -568,6 +650,64 @@ mod tests {
                 .filter(|e| e.name.to_uppercase().contains("ZTEST LANTERN"))
                 .count(),
             3
+        );
+    }
+
+    /// Another schedule's answer has keys of this one's, but not its scene numbers.
+    #[test]
+    fn scene_numbers_are_checked_against_their_keys() {
+        let s = field_station();
+        let numbered: Vec<_> = s
+            .sheets
+            .iter()
+            .filter(|h| !h.scenes.trim().is_empty())
+            .take(4)
+            .collect();
+        let rows = |wrong: usize| -> Vec<Row> {
+            numbered
+                .iter()
+                .enumerate()
+                .map(|(i, h)| Row {
+                    scene: Some(if i < wrong {
+                        "999Z".into()
+                    } else {
+                        format!("Scene {}", h.scenes.to_lowercase())
+                    }),
+                    ..row(i + 1, h.id, "Hand props", "ZTEST LAMP", None)
+                })
+                .collect()
+        };
+        assert!(plan(&s, &rows(0)).unwrap().unwrap().warnings.is_empty());
+        let a = plan(&s, &rows(1)).unwrap().unwrap();
+        assert!(a.warnings[0].contains("999Z"), "{:?}", a.warnings);
+        assert_eq!(a.tags, 4);
+        let no = plan(&s, &rows(3)).unwrap().unwrap_err();
+        assert!(no[0].contains("another schedule's"), "{no:?}");
+        let mut x = s.clone();
+        assert!(apply(&mut x, &rows(3)).unwrap().is_err());
+        assert_eq!(x, s);
+    }
+
+    /// Names made of many short words are as quick as any, and it says when it stopped short.
+    #[test]
+    fn many_wordy_names_are_read_in_good_time() {
+        let s = field_station();
+        let a = s.sheets[0].id;
+        let rows: Vec<Row> = (0..3_000)
+            .map(|n| {
+                let name: Vec<String> = (0..24)
+                    .map(|k| format!("{}", (n * 7 + k * k * 13) % 97 + 100))
+                    .collect();
+                row(n, a, "Hand props", &format!("{n} {}", name.join(" ")), None)
+            })
+            .collect();
+        let t = std::time::Instant::now();
+        let p = plan(&s, &rows).unwrap().unwrap();
+        assert!(t.elapsed().as_secs() < 20, "{:?}", t.elapsed());
+        assert!(
+            p.close.iter().any(|l| l.contains("too many names")),
+            "{:?}",
+            p.close
         );
     }
 

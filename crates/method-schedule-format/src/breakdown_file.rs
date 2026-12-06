@@ -3,7 +3,7 @@
 //!
 //! Out: a workbook or one plain text file, with a note saying what to send back, the scenes
 //! and the categories to use. The schedule doesn't keep the script's text, so the note says to
-//! send the script too. Back: a table of `Scene ID`, `Category`, `Element` and `Quantity`
+//! send the script too. Back: a table of `Scene ID`, `Scene`, `Category`, `Element` and `Quantity`
 //! (`crate::answer` finds it).
 
 use method_schedule_core::breakdown::{self, Row};
@@ -18,21 +18,25 @@ pub const KEY: &str = "Scene ID";
 fn note(s: &Schedule) -> Vec<String> {
     let first = breakdown::scenes(s)
         .next()
-        .map_or("C118".to_string(), |h| breakdown::key(h.id));
+        .map_or("C118,4".to_string(), |h| {
+            // A number with a comma in it (4,5) would need quotes: leave it out of the example.
+            let number = Some(h.scenes.trim()).filter(|n| !n.contains([',', '"']));
+            format!("{},{}", breakdown::key(h.id), number.unwrap_or_default())
+        });
     [
         &format!("A breakdown, please, for {}.", s.title.trim()),
         "",
         "Read the script that came with this, and list what each scene needs: props, wardrobe, vehicles, background and so on. The script itself isn't in this file.",
         "",
         "WHAT TO SEND BACK",
-        "A CSV table with four columns, one row for each thing in each scene:",
+        "A CSV table with five columns, one row for each thing in each scene:",
         "",
-        "Scene ID,Category,Element,Quantity",
+        "Scene ID,Scene,Category,Element,Quantity",
         &format!("{first},Hand props,Lantern,"),
         &format!("{first},Background,Villagers,12"),
         "",
         "RULES",
-        "- Use the Scene IDs in the Scenes table, and the categories in the Categories table.",
+        "- Use the Scene IDs and scene numbers in the Scenes table, and the categories in the Categories table.",
         "- Give a thing the same name every time. If the Elements column already has it, use that name.",
         "- Quantity is a number, only when there's more than one.",
         "- Put a comma inside quotes: \"Hat, red\".",
@@ -158,6 +162,10 @@ pub fn parse(bytes: &[u8]) -> Result<Vec<Row>, String> {
                 names: &["quantity", "qty", "count"],
                 needed: false,
             },
+            Column {
+                names: &["scene", "scenes"],
+                needed: false,
+            },
         ],
         |c| breakdown::parse_key(c).is_some(),
         "There's no table with Scene ID, Category and Element columns in that.",
@@ -170,10 +178,12 @@ pub fn parse(bytes: &[u8]) -> Result<Vec<Row>, String> {
     Ok(rows
         .into_iter()
         .map(|r| {
-            let [key, category, element, quantity] = [0, 1, 2, 3].map(|i| r.cells[i].clone());
+            let [key, category, element, quantity, scene] =
+                [0, 1, 2, 3, 4].map(|i| r.cells[i].clone());
             Row {
                 line: r.line,
                 key,
+                scene: Some(scene).filter(|t| !t.is_empty()),
                 category,
                 element,
                 quantity: quantity

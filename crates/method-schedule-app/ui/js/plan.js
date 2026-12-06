@@ -858,7 +858,7 @@ export function planCommands(ctx) {
       title: 'Import Breakdown',
       cls: 'pl-bim',
       message: 'Paste the answer here, or choose its file (CSV or text). It only adds elements to scenes: nothing is taken off, renamed or merged. Nothing changes until Add; Undo takes it back.',
-      placeholder: 'Scene ID,Category,Element,Quantity\nC118,Hand props,Lantern,\nC118,Background,Villagers,12',
+      placeholder: 'Scene ID,Scene,Category,Element,Quantity\nC118,4,Hand props,Lantern,\nC118,4,Background,Villagers,12',
       apply: 'Add to Breakdown',
       refused: 'This breakdown can\u2019t be used, so nothing was changed.',
       preview: (t) => invoke('preview_breakdown', { text: t }),
@@ -870,7 +870,8 @@ export function planCommands(ctx) {
         const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
         if (!dto.gains.length) return [el('p', { class: 'pl-head', text: 'Everything in it is there already, so there\u2019s nothing to add.' })];
         return [
-          el('p', { class: 'pl-head', text: `${plural(dto.gains.length, 'scene')} would gain ${plural(dto.tags, 'element')}, with ${fresh ? plural(fresh, 'new element name') : 'no new element names'}.${already}` }),
+          el('p', { class: 'pl-head', text: !dto.tags ? `No new elements. How many there are would change in ${plural(dto.gains.length, 'scene')}.` : `${plural(dto.gains.length, 'scene')} would gain ${plural(dto.tags, 'element')}, with ${fresh ? plural(fresh, 'new element name') : 'no new element names'}.${already}` }),
+          ...(dto.warnings.length ? [lines(dto.warnings)] : []),
           ...part('New categories', dto.new_categories),
           ...part('Close to another name. They\u2019re kept apart: check they\u2019re different things', dto.close),
           ...part('New elements', dto.new_elements.map((c) => `${c.category}: ${c.names.join(', ')}`)),

@@ -877,6 +877,8 @@ pub struct AdditionsDto {
     pub already: usize,
     pub new_categories: Vec<String>,
     pub new_elements: Vec<NamesDto>,
+    /// Scene numbers that aren't their keys', a line each.
+    pub warnings: Vec<String>,
     /// New names close to another, a line each.
     pub close: Vec<String>,
     pub gains: Vec<GainDto>,
@@ -917,6 +919,7 @@ pub fn breakdown_preview(s: &Schedule, text: &str) -> Result<AdditionsDto, Strin
                 .into_iter()
                 .map(|(category, names)| NamesDto { category, names })
                 .collect(),
+            warnings: a.warnings,
             close: a.close,
             gains: a
                 .gains

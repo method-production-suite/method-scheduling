@@ -6143,9 +6143,12 @@ leaves M1; if the owner wants it, it comes back as a strip height option.
   saying what to send back. A schedule doesn't keep the script's text, so the note says the
   script comes with it. Synopses, comments and notes stay out, as in entry 254.
 - **Back** (Plan > Import Breakdown, `import-breakdown`): Scene ID, Category, Element and, when
-  there's more than one, Quantity. Read as entry 254's answers are (`answer.rs` has both).
+  there's more than one, Quantity. The note asks for the scene's number too: keys are small
+  numbers any two schedules share, so an answer whose numbers mostly don't match is refused as
+  another schedule's, and a few that don't are a warning (MReview). Read as entry 254's answers are (`answer.rs` has both).
 - **It only adds.** Nothing is taken off, renamed or merged. Names match as Storyteller tags do
-  (entry 253): whatever their case, and by a category's usual names. A quantity set by hand stays.
+  (entry 253): whatever their case, and by a category's usual names. An element
+  already on a scene takes the answer's quantity only when it's still at 1.
 - **Close names** (one's words all in the other's, or one letter apart) are pointed out and kept
   apart: only a person knows whether Radio is Hand radio. Names that differ only in their
   numbers (Radio 1, Radio 2) aren't.
@@ -6153,7 +6156,5 @@ leaves M1; if the owner wants it, it comes back as a strip height option.
   or element; or past 40 new categories or 5,000 new elements. Then nothing changes.
 - **The preview is everything**: new categories, close names, new elements and each scene's gains.
   Adding is one undo step.
-- **Not built**: checking a scene's number against its key, as entry 254 does. The preview names
-  each scene.
 - Tests: `breakdown::tests`, `breakdown_file::tests`, the browser host's (out, back, one undo
   step) and the command line's.
