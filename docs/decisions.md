@@ -6108,9 +6108,11 @@ leaves M1; if the owner wants it, it comes back as a strip height option.
 - **No change to the file.** "Not before", "not after" and the gaps between rule out every
   other date for all time, so moving the schedule can't leave a date uncovered. The dates are
   worked back out of the flags whenever the dialog opens, so people edit dates, not flags.
-- **Which flags**: the element's hard ones of the Unavailable type (added when the schedule
-  has none). Soft flags and other types are never touched. A flag that is already right stays,
-  with its note. The dialog lists what it will add and take off first; one undo step.
+- **Which flags**: only the element's plain ones, hard and of the Unavailable type with no
+  note (the type is added when the schedule has none). A soft flag, another type or one with a
+  note was made for a reason of its own: it is never touched (MOrg), and the dialog lists it as
+  staying. A flag that is already right stays. The dialog says what it will add and take off
+  first; one undo step.
 - **Elements only**: a scene's Location field has no dates of its own. A location that needs
   them can be an element, in a category of its own.
 - Tests: every date of a year in and out for each shape of run and back again, only its own

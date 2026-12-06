@@ -530,6 +530,7 @@ export function createElements(host, actions) {
         el('p', { class: 'modal-message', text: `Type the dates ${e.name} can work, one date or range a line. Every other date gets a red flag. Leave it empty if any date will do.` }),
         el('label', { class: 'visually-hidden', text: 'Available dates', attrs: { for: 'av-dates' } }),
         input,
+        now.kept.length ? el('p', { class: 'modal-message', text: `Other red flags stay as they are: ${now.kept.join('; ')}.` }) : null,
         out,
         el('div', { class: 'modal-actions' }, el('button', { class: 'btn', text: 'Cancel', attrs: { type: 'button' }, on: { click: () => close(null) } }), go),
       );
