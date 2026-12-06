@@ -20,6 +20,8 @@ pub const MAX_NEW_ELEMENTS: usize = 5_000;
 pub const MAX_NAME: usize = 100;
 /// How much comparing of names is done: pairs, by one's words times the other's.
 const MAX_WORK: usize = 20_000_000;
+/// How many names sharing a word are looked at for each.
+const MAX_SHARED: usize = 400;
 /// The most close names pointed out.
 const MAX_CLOSE: usize = 50;
 /// How many of each kind of problem a refusal lists before it says how many more.
@@ -112,34 +114,49 @@ fn shown(t: &str) -> String {
     }
 }
 
+/// A scene number to compare: `4A` from `Scene 4a`, `Sc. 4A` or `#4A`. `None` for anything that
+/// doesn't look like one: no digit, or more than three letters.
+fn scene_number(text: &str) -> Option<String> {
+    let t = text.trim().to_uppercase();
+    let t = ["SCENES", "SCENE", "SCS", "SC"]
+        .iter()
+        .find_map(|w| {
+            t.strip_prefix(w)
+                .filter(|rest| !rest.starts_with(char::is_alphabetic))
+        })
+        .unwrap_or(&t);
+    let t: String = t
+        .trim_matches(|c: char| !c.is_alphanumeric())
+        .split_whitespace()
+        .collect();
+    let letters = t.chars().filter(|c| c.is_alphabetic()).count();
+    (letters <= 3 && t.chars().any(|c| c.is_ascii_digit())).then_some(t)
+}
+
 /// Where the answer gives scene numbers, they should be these scenes': a warning for a few that
 /// aren't, or `Err` when most aren't, since keys are small and any two schedules share some.
 fn check_numbers(s: &Schedule, rows: &[Row]) -> Result<Vec<String>, String> {
-    let tidy = |t: &str| {
-        let t = t.trim();
-        match t.get(..5) {
-            Some(w) if w.eq_ignore_ascii_case("scene") => t[5..].trim().to_string(),
-            _ => t.to_string(),
-        }
-    };
     let mut seen = HashSet::new();
     let (mut checked, mut wrong) = (0, Vec::new());
     for r in rows {
         let Some(h) = parse_key(&r.key).and_then(|id| s.sheet(id)) else {
             continue;
         };
-        let said = tidy(r.scene.as_deref().unwrap_or_default());
-        let is = tidy(&h.scenes);
-        if said.is_empty() || is.is_empty() || !seen.insert((h.id, said.to_lowercase())) {
+        // Headings and words in the column say nothing either way.
+        let said = scene_number(r.scene.as_deref().unwrap_or_default());
+        let (Some(said), Some(is)) = (said, scene_number(&h.scenes)) else {
+            continue;
+        };
+        if !seen.insert((h.id, said.clone())) {
             continue;
         }
         checked += 1;
-        if !same_name(&said, &is) {
+        if said != is {
             wrong.push(format!("{} (scene {is}) says {}", key(h.id), shown(&said)));
         }
     }
     if checked >= 2 && wrong.len() * 2 > checked {
-        return Err("Most of its scene numbers are other scenes' here, so it looks like another schedule's breakdown.".into());
+        return Err("Most of its scene numbers are other scenes' here, so it looks like another schedule's breakdown. If it's this one's, leave out the Scene column.".into());
     }
     Ok(if wrong.is_empty() {
         Vec::new()
@@ -428,11 +445,16 @@ fn close_names<'a>(
         if !fresh.contains(&e.id) {
             continue;
         }
+        let found = hints(n);
+        // A hint this many names share isn't followed to the end.
+        unfinished |= found
+            .iter()
+            .any(|h| near.get(h).is_some_and(|v| v.len() > MAX_SHARED));
         // Each name once, however many hints they share; two new names once.
-        let others: BTreeSet<usize> = hints(n)
+        let others: BTreeSet<usize> = found
             .iter()
             .filter_map(|h| near.get(h))
-            .flat_map(|v| v.iter().take(400).copied())
+            .flat_map(|v| v.iter().take(MAX_SHARED).copied())
             .filter(|j| *j != i && (*j > i || !fresh.contains(&all[*j].0.id)))
             .collect();
         for j in others {
@@ -688,6 +710,37 @@ mod tests {
         assert_eq!(x, s);
     }
 
+    #[test]
+    fn scene_numbers_read_however_they_are_written() {
+        for t in [
+            "4a",
+            "Scene 4A",
+            "SC. 4A",
+            "sc4a",
+            "#4A",
+            " scene #4 a. ",
+            "Scenes: 4A",
+        ] {
+            assert_eq!(scene_number(t).as_deref(), Some("4A"), "{t}");
+        }
+        assert_eq!(scene_number("4, 5").as_deref(), Some("4,5"));
+        for t in ["", "Scene", "INT. HUT 2 - DAY", "the hut", "n/a", "#"] {
+            assert_eq!(scene_number(t), None, "{t}");
+        }
+        // A column of headings refuses nothing.
+        let s = field_station();
+        let rows: Vec<Row> = s.sheets[..4]
+            .iter()
+            .enumerate()
+            .map(|(i, h)| Row {
+                scene: Some(format!("INT. {} {i} - DAY", h.set)),
+                ..row(i + 1, h.id, "Hand props", "ZTEST LAMP", None)
+            })
+            .collect();
+        let a = plan(&s, &rows).unwrap().unwrap();
+        assert!(a.warnings.is_empty(), "{:?}", a.warnings);
+    }
+
     /// Names made of many short words are as quick as any, and it says when it stopped short.
     #[test]
     fn many_wordy_names_are_read_in_good_time() {
@@ -722,7 +775,8 @@ mod tests {
         let t = std::time::Instant::now();
         let p = plan(&s, &rows).unwrap().unwrap();
         assert_eq!(p.tags, 4_000);
-        assert!(p.close.len() <= MAX_CLOSE + 1);
+        assert!(p.close.len() <= MAX_CLOSE + 2);
+        assert!(p.close.iter().any(|l| l.contains("too many names")));
         assert!(t.elapsed().as_secs() < 20, "{:?}", t.elapsed());
     }
 }
