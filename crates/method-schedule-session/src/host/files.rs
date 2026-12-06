@@ -43,6 +43,7 @@ pub(super) const COMMANDS: &[&str] = &[
     "export_budget",
     "export_calendar",
     "export_order",
+    "export_breakdown",
     "pick_order",
     "export_call_sheet",
     "export_drift",
@@ -73,6 +74,7 @@ pub(super) const READS: &[&str] = &[
     "export_budget",
     "export_calendar",
     "export_order",
+    "export_breakdown",
     "pick_order",
     "export_call_sheet",
     "export_drift",
@@ -191,6 +193,11 @@ struct AgainstArgs {
     file: Option<FileIn>,
     #[serde(default)]
     doc: Option<u32>,
+}
+
+#[derive(Deserialize)]
+struct FormatArg {
+    format: String,
 }
 
 #[derive(Deserialize)]
@@ -572,6 +579,12 @@ impl Host {
                     let state = need()?;
                     let d =
                         files::order_download(&state.lock(), r.sub_board, &r.format, r.boneyard)?;
+                    reply(Ok(Downloads::one(d.name, d.bytes)))
+                }
+                "export_breakdown" => {
+                    let r: FormatArg = args(command, a)?;
+                    let state = need()?;
+                    let d = files::breakdown_download(&state.lock(), &r.format)?;
                     reply(Ok(Downloads::one(d.name, d.bytes)))
                 }
                 "pick_order" => {
@@ -976,6 +989,53 @@ mod tests {
             was,
             "one undo step"
         );
+        // Decision 257: the scenes out, a breakdown back, previewed, added, undone.
+        let list = h
+            .dispatch("export_breakdown", &json!({ "format": "txt" }))
+            .unwrap();
+        let name = list["downloads"][0]["name"].as_str().unwrap();
+        assert!(name.ends_with("Scenes to Break Down.txt"), "{name}");
+        let list =
+            super::super::b64_decode(list["downloads"][0]["bytes"].as_str().unwrap()).unwrap();
+        let list = String::from_utf8(list).unwrap();
+        let row = list
+            .split("\nSCENES\n")
+            .nth(1)
+            .unwrap()
+            .lines()
+            .nth(1)
+            .unwrap();
+        let key = row.split(',').next().unwrap();
+        let answer = format!(
+            "Scene ID,Category,Element,Quantity\n{key},Props,ZTEST lamp,2\n{key},ZTEST,Thing,"
+        );
+        let all = |h: &mut Host| h.dispatch("get_view", &json!({})).unwrap();
+        let was = all(&mut h);
+        let look = h
+            .dispatch("preview_breakdown", &json!({ "text": answer }))
+            .unwrap();
+        assert_eq!(look["tags"], 2, "{look}");
+        assert_eq!(look["new_categories"], json!(["ZTEST"]));
+        assert_eq!(all(&mut h), was, "only a look");
+        let bad = "Scene ID,Category,Element\nC999999,Props,Lamp";
+        let no = h
+            .dispatch("preview_breakdown", &json!({ "text": bad }))
+            .unwrap();
+        assert!(no["refused"][0].as_str().unwrap().contains("C999999"));
+        assert!(h
+            .dispatch("import_breakdown", &json!({ "text": bad }))
+            .is_err());
+        h.dispatch("import_breakdown", &json!({ "text": answer }))
+            .unwrap();
+        let again = h
+            .dispatch("preview_breakdown", &json!({ "text": answer }))
+            .unwrap();
+        assert_eq!((&again["tags"], &again["already"]), (&json!(0), &json!(2)));
+        h.dispatch("undo", &json!({})).unwrap();
+        let back = h
+            .dispatch("preview_breakdown", &json!({ "text": answer }))
+            .unwrap();
+        assert_eq!(back, look, "one undo step");
         let cs = h
             .dispatch(
                 "export_call_sheet",

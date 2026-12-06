@@ -121,7 +121,24 @@ pub fn order_download(
     })
 }
 
-/// Import Strip Order's picked file, as text for the page to send on.
+/// Export for a Breakdown Tool (decision 257): the scenes and categories, as a workbook
+/// (`xlsx`) or one text file (`txt`).
+pub fn breakdown_download(s: &Session, format: &str) -> CmdResult<Download> {
+    use method_schedule_format::breakdown_file;
+    let x = s.schedule();
+    let bytes = match format {
+        "xlsx" => method_schedule_format::export::xlsx::write(&breakdown_file::workbook(x))
+            .map_err(upper)?,
+        "txt" => breakdown_file::text(x).into_bytes(),
+        _ => return Err("That format isn't one the app knows.".to_string()),
+    };
+    Ok(Download {
+        name: format!("{} - Scenes to Break Down.{format}", file_stem(s)),
+        bytes,
+    })
+}
+
+/// A picked answer (Import Strip Order, Import Breakdown), as text for the page to send on.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct OrderTextDto {
     pub name: String,
@@ -132,7 +149,7 @@ pub struct OrderTextDto {
 pub fn order_text(name: &str, bytes: &[u8]) -> CmdResult<OrderTextDto> {
     Ok(OrderTextDto {
         name: name.to_string(),
-        text: method_schedule_format::order_file::decode(bytes)?,
+        text: method_schedule_format::answer::decode(bytes)?,
     })
 }
 

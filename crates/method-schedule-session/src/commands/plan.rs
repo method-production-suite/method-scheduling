@@ -385,6 +385,27 @@ pub fn import_order<W: Shell + ?Sized, D: DocLock + ?Sized>(
     )
 }
 
+/// The `preview_breakdown` command: Import Breakdown's answer read, nothing changed.
+pub fn preview_breakdown<D: DocLock + ?Sized>(state: &D, text: String) -> CmdResult<AdditionsDto> {
+    breakdown_preview(state.lock().schedule(), &text)
+}
+
+/// The `import_breakdown` command: the same answer, on the scenes, as one undo step.
+pub fn import_breakdown<W: Shell + ?Sized, D: DocLock + ?Sized>(
+    window: &W,
+    state: &D,
+    text: String,
+) -> CmdResult {
+    let mut s = state.lock();
+    let n = s.edit(|x| add_breakdown(x, &text))?;
+    let what = match n {
+        0 => "Updated the breakdown.".to_string(),
+        1 => "Added 1 element to a scene.".to_string(),
+        n => format!("Added elements to scenes, {n} in all."),
+    };
+    finish(&window, &s, Some(format!("{what} Undo takes it back.")))
+}
+
 /// Print Call Sheet: the same data as the JSON export (docs/CALLSHEET.md), for the page to
 /// lay out as a printed sheet (decision 207).
 pub fn call_sheet_data<D: DocLock + ?Sized>(

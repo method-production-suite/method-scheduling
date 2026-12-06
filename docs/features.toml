@@ -452,6 +452,13 @@ ref = ["D254"]
 
 [[feature]]
 group = "beyond"
+title = "Bring your own breakdown"
+text = "Export your scenes for an AI tool or a colleague with the script to break down, then paste the answer back. You see every element each scene would gain before anything is added, and nothing already there is changed."
+status = "have"
+ref = ["D257"]
+
+[[feature]]
+group = "beyond"
 title = "Call sheet data"
 text = "A shoot day's call sheet data as JSON or CSV, ready for whatever lays out your call sheets."
 status = "have"

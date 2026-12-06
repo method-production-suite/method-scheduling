@@ -88,6 +88,12 @@ beyond the reference app (decisions.md, IMP-04 and BYD-01 to BYD-09):
   import-order FILE ANSWER [--apply] [--sub-board ID]
                                   reads the order sent back (CSV or text), and says what it
                                   would do or why it can't; --apply saves it
+  export-breakdown FILE [--out OUT.xlsx | OUT.txt]
+                                  the scenes as a list for any tool or person with the script
+                                  to break down; prints the text unless --out is given
+  import-breakdown FILE ANSWER [--apply]
+                                  reads the breakdown sent back (CSV or text), and says what
+                                  it would add or why it can't; --apply saves it
 ";
 
 /// Runs one of this module's commands, or `None` when `cmd` is not one of them.
@@ -116,6 +122,8 @@ pub fn run(cmd: &str, rest: &[String]) -> Option<Result<String, String>> {
         "suggest" => suggest_cmd(rest),
         "export-order" => export_order_cmd(rest),
         "import-order" => import_order_cmd(rest),
+        "export-breakdown" => export_breakdown_cmd(rest),
+        "import-breakdown" => import_breakdown_cmd(rest),
         _ => return None,
     })
 }
@@ -848,13 +856,7 @@ fn import_order_cmd(args: &[String]) -> Result<String, String> {
     )?;
     let mut s = load(p[0])?;
     let (b, sb) = pick(&s, args)?;
-    let size = std::fs::metadata(p[1])
-        .map_err(|e| format!("{}: {e}", p[1]))?
-        .len();
-    if size > method_schedule_format::order_file::MAX_BYTES as u64 {
-        return Err(format!("{}: too big to be a strip order", p[1]));
-    }
-    let bytes = std::fs::read(p[1]).map_err(|e| format!("{}: {e}", p[1]))?;
+    let bytes = read_answer(p[1])?;
     let rows =
         method_schedule_format::order_file::parse(&bytes).map_err(|e| format!("{}: {e}", p[1]))?;
     let new = order::plan(&s, b, sb, &rows)
@@ -903,6 +905,87 @@ fn import_order_cmd(args: &[String]) -> Result<String, String> {
         out.push_str("Saved the new order.\n");
     } else {
         out.push_str("Nothing changed; --apply saves this order.\n");
+    }
+    Ok(out)
+}
+
+/// An answer's bytes, when it's a likely size.
+fn read_answer(path: &str) -> Result<Vec<u8>, String> {
+    let size = std::fs::metadata(path)
+        .map_err(|e| format!("{path}: {e}"))?
+        .len();
+    if size > method_schedule_format::answer::MAX_BYTES as u64 {
+        return Err(format!("{path}: too big to be an answer"));
+    }
+    std::fs::read(path).map_err(|e| format!("{path}: {e}"))
+}
+
+fn export_breakdown_cmd(args: &[String]) -> Result<String, String> {
+    use method_schedule_format::{breakdown_file, export::xlsx};
+    let p = args_of(args, "export-breakdown FILE [--out OUT.xlsx | OUT.txt]", 1)?;
+    let s = load(p[0])?;
+    let Some(out) = flag(args, "--out") else {
+        if args.iter().any(|a| a == "--out") {
+            return Err("--out needs a file name".to_string());
+        }
+        return Ok(breakdown_file::text(&s));
+    };
+    let lower = out.to_ascii_lowercase();
+    let bytes = if lower.ends_with(".xlsx") {
+        xlsx::write(&breakdown_file::workbook(&s)).map_err(|e| e.to_string())?
+    } else if lower.ends_with(".txt") {
+        breakdown_file::text(&s).into_bytes()
+    } else {
+        return Err("--out ends in .xlsx or .txt".to_string());
+    };
+    super::write_bytes(out, &bytes)?;
+    Ok(format!("wrote {out}\n"))
+}
+
+fn import_breakdown_cmd(args: &[String]) -> Result<String, String> {
+    use method_schedule_core::breakdown;
+    let p = args_of(args, "import-breakdown FILE ANSWER [--apply]", 2)?;
+    let mut s = load(p[0])?;
+    let bytes = read_answer(p[1])?;
+    let rows = method_schedule_format::breakdown_file::parse(&bytes)
+        .map_err(|e| format!("{}: {e}", p[1]))?;
+    let new = breakdown::plan(&s, &rows)
+        .map_err(|e| e.to_string())?
+        .map_err(|no| {
+            format!(
+                "{}: this breakdown can't be used, so nothing was changed.\n{}",
+                p[1],
+                no.join("\n")
+            )
+        })?;
+    let mut out = format!(
+        "{} scenes would gain {} elements; {} rows are there already.\n",
+        new.gains.len(),
+        new.tags,
+        new.already
+    );
+    for c in &new.new_categories {
+        out.push_str(&format!("New category: {c}\n"));
+    }
+    for (c, names) in &new.new_elements {
+        out.push_str(&format!("New in {c}: {}\n", names.join(", ")));
+    }
+    for c in &new.close {
+        out.push_str(&format!("Check: {c}\n"));
+    }
+    for g in &new.gains {
+        out.push_str(&format!("  {}: {}\n", g.scene, g.lines.join("; ")));
+    }
+    if new.gains.is_empty() {
+        out.push_str("Nothing to add.\n");
+    } else if args.iter().any(|a| a == "--apply") {
+        breakdown::apply(&mut s, &rows)
+            .map_err(|e| e.to_string())?
+            .map_err(|no| no.join("\n"))?;
+        save(p[0], &s)?;
+        out.push_str("Saved the breakdown.\n");
+    } else {
+        out.push_str("Nothing changed; --apply saves this.\n");
     }
     Ok(out)
 }
@@ -970,6 +1053,42 @@ mod tests {
         .unwrap();
         let no = run(&["import-order", &f, &a, "--apply"]).unwrap_err();
         assert!(no.contains("Missing (1)") && no.contains(keys[0]), "{no}");
+        assert_eq!(std::fs::read(&f).unwrap(), now);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_breakdown_goes_out_and_comes_back() {
+        let dir = std::env::temp_dir().join(format!("ms-breakdown-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let at = |n: &str| dir.join(n).to_string_lossy().into_owned();
+        let f = at("fs.mtsc");
+        run(&["sample", "--field-station", &f]).unwrap();
+        let before = std::fs::read(&f).unwrap();
+        for out in ["list.xlsx", "list.txt"] {
+            run(&["export-breakdown", &f, "--out", &at(out)]).unwrap();
+        }
+        assert!(run(&["export-breakdown", &f, "--out", &at("list.pdf")]).is_err());
+        let list = run(&["export-breakdown", &f]).unwrap();
+        assert_eq!(list, std::fs::read_to_string(at("list.txt")).unwrap());
+        assert!(run(&["import-breakdown", &f, &at("list.txt")]).is_err());
+        let scenes = list.split("\nSCENES\n").nth(1).unwrap();
+        let key = scenes.lines().nth(1).unwrap().split(',').next().unwrap();
+        let a = at("answer.csv");
+        let head = "Scene ID,Category,Element,Quantity";
+        std::fs::write(&a, format!("{head}\n{key},Hand props,ZTEST LAMP,3\n")).unwrap();
+        let said = run(&["import-breakdown", &f, &a]).unwrap();
+        assert!(said.contains("Hand props: ZTEST LAMP x3"), "{said}");
+        assert_eq!(std::fs::read(&f).unwrap(), before, "a look writes nothing");
+        run(&["import-breakdown", &f, &a, "--apply"]).unwrap();
+        run(&["check", &f]).unwrap();
+        let now = std::fs::read(&f).unwrap();
+        assert!(run(&["import-breakdown", &f, &a, "--apply"])
+            .unwrap()
+            .contains("Nothing to add"));
+        std::fs::write(&a, format!("{head}\nC999999,Hand props,LAMP,\n")).unwrap();
+        let no = run(&["import-breakdown", &f, &a, "--apply"]).unwrap_err();
+        assert!(no.contains("C999999"), "{no}");
         assert_eq!(std::fs::read(&f).unwrap(), now);
         let _ = std::fs::remove_dir_all(&dir);
     }

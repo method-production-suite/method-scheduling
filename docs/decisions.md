@@ -6094,7 +6094,7 @@ leaves M1; if the owner wants it, it comes back as a strip height option.
   Day breaks keep their ids in order, so day 1 keeps its call time; ones left over are parked in
   the Boneyard. Banners and omitted scenes stay on their days. Moving a pinned or finished scene
   is a warning, not a refusal: the person asked for this order.
-- **Not built**: the breakdown by import and export, and dates instead of day numbers.
+- **Not built**: the breakdown by import and export (entry 257 since), and dates instead of day numbers.
 - Tests: `order::tests` (forty random orders of Field Station among them),
   `order_file::tests` (every likely shape of answer, and bytes of any kind), the browser host's
   (out, back, one undo step) and the command line's.
@@ -6132,3 +6132,27 @@ leaves M1; if the owner wants it, it comes back as a strip height option.
 - **Unchanged**: printed boards and reports, colors people set, banner colors they pick,
   Graphite's strips, and the pale tints elsewhere (warnings, holidays on the calendar), which
   have names of their own now (`--warn-bg`, `--good-bg`, `--day-mark`).
+
+## 257. A breakdown worked out somewhere else (2026-12-06)
+
+- **Asked for** by a user (discussion 162), and the second half of entry 254: the same road,
+  for props, wardrobe and the rest. Nothing in the app is AI and nothing is sent anywhere.
+- **Out** (Plan > Export for a Breakdown Tool, `export-breakdown`): the scenes (key, scene, set,
+  I/E, time of day, location, pages, the elements already there), the categories, and a note
+  saying what to send back. A schedule doesn't keep the script's text, so the note says the
+  script comes with it. Synopses, comments and notes stay out, as in entry 254.
+- **Back** (Plan > Import Breakdown, `import-breakdown`): Scene ID, Category, Element and, when
+  there's more than one, Quantity. Read as entry 254's answers are (`answer.rs` has both).
+- **It only adds.** Nothing is taken off, renamed or merged. Names match as Storyteller tags do
+  (entry 253): whatever their case, and by a category's usual names. A quantity set by hand stays.
+- **Close names** (one's words all in the other's, or one letter apart) are pointed out and kept
+  apart: only a person knows whether Radio is Hand radio. Names that differ only in their
+  numbers (Radio 1, Radio 2) aren't.
+- **Refused, with a list**, when a row names no scene here or an omitted one, or has no category
+  or element; or past 40 new categories or 5,000 new elements. Then nothing changes.
+- **The preview is everything**: new categories, close names, new elements and each scene's gains.
+  Adding is one undo step.
+- **Not built**: checking a scene's number against its key, as entry 254 does. The preview names
+  each scene.
+- Tests: `breakdown::tests`, `breakdown_file::tests`, the browser host's (out, back, one undo
+  step) and the command line's.

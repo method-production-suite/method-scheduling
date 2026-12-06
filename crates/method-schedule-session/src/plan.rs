@@ -867,6 +867,77 @@ pub fn apply_read_order(s: &mut Schedule, sub: u32, text: &str) -> Result<usize,
     Ok(new.days.iter().map(Vec::len).sum::<usize>() + new.unscheduled.len())
 }
 
+/// A breakdown read from outside (decision 257): everything it would add, or why it can't.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct AdditionsDto {
+    /// Why it was refused, a line each; empty when it can be added.
+    pub refused: Vec<String>,
+    /// Elements put on scenes, in all, and rows already there.
+    pub tags: usize,
+    pub already: usize,
+    pub new_categories: Vec<String>,
+    pub new_elements: Vec<NamesDto>,
+    /// New names close to another, a line each.
+    pub close: Vec<String>,
+    pub gains: Vec<GainDto>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct NamesDto {
+    pub category: String,
+    pub names: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct GainDto {
+    pub scene: String,
+    pub lines: Vec<String>,
+}
+
+/// Import Breakdown's preview.
+pub fn breakdown_preview(s: &Schedule, text: &str) -> Result<AdditionsDto, String> {
+    let refused = |refused| AdditionsDto {
+        refused,
+        ..AdditionsDto::default()
+    };
+    let rows = match method_schedule_format::breakdown_file::parse(text.as_bytes()) {
+        Ok(r) => r,
+        Err(e) => return Ok(refused(vec![e])),
+    };
+    let read = method_schedule_core::breakdown::plan(s, &rows).map_err(upper)?;
+    Ok(match read {
+        Err(why) => refused(why),
+        Ok(a) => AdditionsDto {
+            refused: Vec::new(),
+            tags: a.tags,
+            already: a.already,
+            new_categories: a.new_categories,
+            new_elements: a
+                .new_elements
+                .into_iter()
+                .map(|(category, names)| NamesDto { category, names })
+                .collect(),
+            close: a.close,
+            gains: a
+                .gains
+                .into_iter()
+                .map(|g| GainDto {
+                    scene: g.scene,
+                    lines: g.lines,
+                })
+                .collect(),
+        },
+    })
+}
+
+/// Adds the breakdown in `text`, read again: the same checks as the preview's.
+pub fn add_breakdown(s: &mut Schedule, text: &str) -> Result<usize, String> {
+    let rows = method_schedule_format::breakdown_file::parse(text.as_bytes())?;
+    method_schedule_core::breakdown::apply(s, &rows)
+        .map_err(upper)?
+        .map_err(|why| why.join(" "))
+}
+
 /// A draft's color and date in words, as the Breakdown tab and the board's mark say it.
 pub fn draft_text(d: &p::Draft) -> String {
     match d.date {

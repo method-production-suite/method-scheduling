@@ -14,14 +14,10 @@ use method_schedule_core::order::{self, OffLine, Row, SceneLine};
 use method_schedule_core::plan::hours_text;
 use method_schedule_core::Date;
 
+use crate::answer::{self, Column};
 use crate::export::csv::{self, Delimiter};
 use crate::export::{Cell, Sheet, Workbook};
 
-/// The largest answer read.
-pub const MAX_BYTES: usize = 4 * 1024 * 1024;
-/// The most rows read from an answer, and columns looked at.
-const MAX_ROWS: usize = 20_000;
-const MAX_FIELDS: usize = 64;
 /// How many shoot dates past the sub-board's own days the list gives, for an order that
 /// takes more.
 const MORE_DATES: u32 = 30;
@@ -260,67 +256,28 @@ pub fn text(
     Ok(out)
 }
 
-/// An answer's bytes as text, whatever its encoding. Refused, in words, when it is too big or
-/// a spreadsheet file.
-pub fn decode(bytes: &[u8]) -> Result<String, String> {
-    if bytes.len() > MAX_BYTES {
-        return Err("That's too big to be a strip order (more than 4 MB).".into());
-    }
-    if bytes.starts_with(b"PK\x03\x04") {
-        return Err("That looks like a spreadsheet file. Save it as CSV, or copy its Strip ID and Day columns and paste them.".into());
-    }
-    Ok(method_csv::decode_text(bytes).to_string())
-}
-
 /// Reads an answer: the last table in it with a Strip ID column and a Day column. Refused,
 /// in words, when there is none.
 pub fn parse(bytes: &[u8]) -> Result<Vec<Row>, String> {
-    let text = decode(bytes)?;
-    let lines: Vec<&str> = text.lines().collect();
-    let head = lines
-        .iter()
-        .enumerate()
-        .rev()
-        .find_map(|(i, l)| header(l).map(|h| (i, h)));
-    let Some((at, h)) = head else {
-        return Err(format!(
-            "There's no table with a {KEY} column and a {DAY} column in that."
-        ));
-    };
-    let body = &lines[at + 1..];
-    // The note's own example, with the tables it went out with after it.
-    if body.iter().any(|l| l.trim() == "SCENES") {
-        return Err(
-            "That's the list Method Schedule made. Choose the answer that came back.".into(),
-        );
-    }
-    // The table runs to a closing fence or the end.
-    let end = body
-        .iter()
-        .position(|l| l.trim_start().starts_with("```"))
-        .unwrap_or(body.len());
-    let mut rows: Vec<(usize, Vec<String>)> = Vec::new();
-    for (i, l) in body[..end].iter().enumerate() {
-        if rows.len() > MAX_ROWS {
-            return Err(format!("It has more than {MAX_ROWS} rows."));
-        }
-        let cells = split(l, h.delimiter);
-        // A blank line, or the rule under a Markdown table's heading.
-        if cells
-            .iter()
-            .all(|c| c.is_empty() || c.bytes().all(|b| b == b'-' || b == b':'))
-        {
-            continue;
-        }
-        rows.push((i + 1, cells));
-    }
-    // Words after the last real row are the answer's own talk, not rows.
-    let cell = |r: &[String], i: usize| r.get(i).map_or("", String::as_str).to_string();
-    let last = rows
-        .iter()
-        .rposition(|(_, r)| order::parse_key(&cell(r, h.key)).is_some())
-        .map_or(0, |n| n + 1);
-    rows.truncate(last);
+    let rows = answer::read(
+        bytes,
+        &[
+            Column {
+                names: &["strip id", "strip_id", "stripid", "strip"],
+                needed: true,
+            },
+            Column {
+                names: &["day", "shoot day", "shoot_day"],
+                needed: true,
+            },
+            Column {
+                names: &["scene", "scenes"],
+                needed: false,
+            },
+        ],
+        |c| order::parse_key(c).is_some(),
+        &format!("There's no table with a {KEY} column and a {DAY} column in that."),
+    )?;
     if rows.is_empty() {
         return Err(format!(
             "The {KEY} column has no strips in it (they look like S118)."
@@ -328,72 +285,21 @@ pub fn parse(bytes: &[u8]) -> Result<Vec<Row>, String> {
     }
     rows.into_iter()
         .enumerate()
-        .map(|(n, (line, r))| {
-            let day = cell(&r, h.day);
+        .map(|(n, r)| {
+            let [key, day, scene] = [0, 1, 2].map(|i| r.cells[i].clone());
             Ok(Row {
                 line: n + 1,
-                key: cell(&r, h.key),
+                key,
                 day: read_day(&day).ok_or_else(|| {
                     let short: String = day.chars().take(30).collect();
                     format!(
                         "Row {} has {short:?} for its day. Use a number: 1, 2, 3.",
-                        line
+                        r.line
                     )
                 })?,
-                scene: h.scene.map(|i| cell(&r, i)).filter(|t| !t.is_empty()),
+                scene: Some(scene).filter(|t| !t.is_empty()),
             })
         })
-        .collect()
-}
-
-struct Header {
-    delimiter: char,
-    key: usize,
-    day: usize,
-    scene: Option<usize>,
-}
-
-/// Where the columns are, when `line` is the heading of an answer's table.
-fn header(line: &str) -> Option<Header> {
-    for delimiter in [',', '\t', ';', '|'] {
-        if !line.contains(delimiter) {
-            continue;
-        }
-        let cells: Vec<String> = split(line, delimiter)
-            .iter()
-            .map(|c| c.trim_matches(['*', '`', ' ']).to_ascii_lowercase())
-            .collect();
-        let find = |names: &[&str]| cells.iter().position(|c| names.contains(&c.as_str()));
-        if let (Some(key), Some(day)) = (
-            find(&["strip id", "strip_id", "stripid", "strip"]),
-            find(&["day", "shoot day", "shoot_day"]),
-        ) {
-            return Some(Header {
-                delimiter,
-                key,
-                day,
-                scene: find(&["scene", "scenes"]),
-            });
-        }
-    }
-    None
-}
-
-/// One line's cells, trimmed. A Markdown row's outer bars are no cells.
-fn split(line: &str, delimiter: char) -> Vec<String> {
-    let line = if delimiter == '|' {
-        let t = line.trim();
-        let t = t.strip_prefix('|').unwrap_or(t);
-        t.strip_suffix('|').unwrap_or(t)
-    } else {
-        line
-    };
-    method_csv::records(line, delimiter, '"', 1, MAX_FIELDS)
-        .into_iter()
-        .next()
-        .unwrap_or_default()
-        .into_iter()
-        .map(|c| c.trim().to_string())
         .collect()
 }
 
@@ -417,6 +323,7 @@ fn read_day(text: &str) -> Option<Option<u32>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::answer::{MAX_BYTES, MAX_ROWS};
     use method_schedule_core::sample::field_station;
 
     fn fs() -> (Schedule, BoardId, SubBoardId) {
