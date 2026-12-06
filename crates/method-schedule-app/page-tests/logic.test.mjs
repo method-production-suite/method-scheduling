@@ -908,3 +908,34 @@ test("What's New leaves pictures out, in every version's notes", () => {
   }
   assert.ok(pictures > 0, 'some notes have pictures');
 });
+
+test('text on every strip color reads: 4.5 to 1 or better, in every look (entry 256)', () => {
+  const css = readFileSync(new URL('../ui/styles.css', import.meta.url), 'utf8');
+  const vars = (block) => Object.fromEntries([...block.matchAll(/--([a-z-]+): (#[0-9a-f]{6});/g)].map((m) => [m[1], m[2]]));
+  const block = (from) => {
+    const i = css.indexOf(from);
+    assert.ok(i >= 0, from);
+    return vars(css.slice(i, css.indexOf('}', i)));
+  };
+  const light = block(':root {');
+  const looks = { light, dark: { ...light, ...block('@media (prefers-color-scheme: dark) {') }, ledger: { ...light, ...block(':root[data-theme="ledger"] {') } };
+  const lum = (h) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a, b) => {
+    const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
+    return (x + 0.05) / (y + 0.05);
+  };
+  for (const [name, v] of Object.entries(looks)) {
+    for (const strip of ['int-day', 'ext-day', 'int-night', 'ext-night', 'banner']) {
+      for (const ink of ['text', 'text-soft']) {
+        const c = contrast(v[ink], v[strip]);
+        assert.ok(c >= 4.5, `${name}: ${ink} ${v[ink]} on ${strip} ${v[strip]} is ${c.toFixed(2)}`);
+      }
+    }
+  }
+  // The Strip Colors dialog starts from the board's own light colors.
+  const dialog = readFileSync(new URL('../ui/js/colors.js', import.meta.url), 'utf8').match(/TONE_HEX = \{([^}]*)\}/)[1];
+  for (const [, tone, hex] of dialog.matchAll(/'([a-z-]+)': '(#[0-9a-f]{6})'/g)) assert.equal(hex, light[tone], tone);
+});

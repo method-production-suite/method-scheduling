@@ -6115,3 +6115,18 @@ leaves M1; if the owner wants it, it comes back as a strip height option.
   them can be an element, in a category of its own.
 - Tests: every date of a year in and out for each shape of run and back again, only its own
   flags replaced, the ways people type dates, and the sample's MARA set and cleared.
+
+## 256. Stronger strip colors (2026-12-06)
+
+- **The owner's call**, through MOrg, with the [before and after](research/strip-colors.png),
+  on a user's ask (issue #4): "Yes, stronger colors (Recommended)".
+- **Paper, the usual look**: light takes Ledger's colors for exterior day, interior night,
+  exterior night and banners; dark gets richer ones. Interior day stays white (or near black).
+  The Strip Colors dialog starts from the same colors.
+- **Readable**: the cast, the part of a scene and a banner's time are the soft text color, not
+  the muted one, which fell below 4.5 to 1 on the stronger blue and green (Ledger's already
+  did). A page test holds both text colors to 4.5 to 1 on every strip, in light, dark and
+  Ledger.
+- **Unchanged**: printed boards and reports, colors people set, banner colors they pick,
+  Graphite's strips, and the pale tints elsewhere (warnings, holidays on the calendar), which
+  have names of their own now (`--warn-bg`, `--good-bg`, `--day-mark`).
