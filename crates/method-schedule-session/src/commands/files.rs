@@ -94,6 +94,48 @@ pub fn calendar_download(
     })
 }
 
+/// Export for a Scheduling Tool (decision 254): the scenes of sub-board `sub_board` (and the
+/// Boneyard's with `boneyard`) as a workbook (`xlsx`) or one text file (`txt`).
+pub fn order_download(
+    s: &Session,
+    sub_board: u32,
+    format: &str,
+    boneyard: bool,
+) -> CmdResult<Download> {
+    use method_schedule_format::order_file;
+    let x = s.schedule();
+    let (b, sb) = crate::export::ids(x, sub_board)?;
+    let bytes = match format {
+        "xlsx" => {
+            let wb = order_file::workbook(x, b, sb, boneyard).map_err(upper)?;
+            method_schedule_format::export::xlsx::write(&wb).map_err(upper)?
+        }
+        "txt" => order_file::text(x, b, sb, boneyard)
+            .map_err(upper)?
+            .into_bytes(),
+        _ => return Err("That format isn't one the app knows.".to_string()),
+    };
+    Ok(Download {
+        name: format!("{} - Scenes to Schedule.{format}", file_stem(s)),
+        bytes,
+    })
+}
+
+/// Import Strip Order's picked file, as text for the page to send on.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct OrderTextDto {
+    pub name: String,
+    pub text: String,
+}
+
+/// The picked file's text, whatever its encoding.
+pub fn order_text(name: &str, bytes: &[u8]) -> CmdResult<OrderTextDto> {
+    Ok(OrderTextDto {
+        name: name.to_string(),
+        text: method_schedule_format::order_file::decode(bytes)?,
+    })
+}
+
 /// Export Call Sheet Data: day `day` of sub-board `sub_board` as `csv` or `json`.
 pub fn call_sheet_download(
     s: &Session,

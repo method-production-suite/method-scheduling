@@ -282,6 +282,8 @@ pub const PLAN: &[Entry] = &[
         "plan.suggest",
         "Auto-Schedule (Suggest Strip Order)\u{2026}",
     ),
+    plain("plan.export_order", "Export for a Scheduling Tool\u{2026}"),
+    plain("plan.import_order", "Import Strip Order\u{2026}"),
 ];
 
 /// One menu as a browser host draws it.

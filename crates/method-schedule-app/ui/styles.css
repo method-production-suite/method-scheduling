@@ -1375,6 +1375,7 @@ table.pl-table { border-collapse: collapse; width: 100%; background: var(--surfa
 table.pl-table th, table.pl-table td { padding: 1px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 table.pl-table th { font-size: 11px; color: var(--muted); font-weight: 600; background: var(--day-head); }
 table.pl-table td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pl-paste { width: 100%; box-sizing: border-box; font-family: var(--mono); font-size: 12px; resize: vertical; color: var(--text); background: var(--surface); border: 1px solid var(--line-strong); border-radius: 4px; padding: 6px; }
 table.pl-table tr.pl-warn td { background: var(--ext-day); }
 table.pl-table tr.pl-banner td { color: var(--muted); }
 table.pl-table tr.pl-better td { font-weight: 600; }

@@ -445,6 +445,13 @@ ref = ["BYD-06", "D75"]
 
 [[feature]]
 group = "beyond"
+title = "Bring your own scheduling tool"
+text = "Export your scenes as a spreadsheet or plain text for an AI tool or a colleague to put in order, then paste the answer back. You see what would change before anything does, and a list that isn't complete is refused."
+status = "have"
+ref = ["D254"]
+
+[[feature]]
+group = "beyond"
 title = "Call sheet data"
 text = "A shoot day's call sheet data as JSON or CSV, ready for whatever lays out your call sheets."
 status = "have"

@@ -556,6 +556,82 @@ pub fn apply_suggested_order<R: Runtime>(
     )
 }
 
+/// Export for a Scheduling Tool (decision 254): the Save dialog, then the file. `format`:
+/// `xlsx` or `txt`.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn export_order<R: Runtime>(
+    window: WebviewWindow<R>,
+    state: Doc,
+    sub_board: u32,
+    format: String,
+    boneyard: bool,
+) -> CmdResult<ExportOutcome> {
+    let (d, dir, open) = {
+        let s = state.lock();
+        let d = method_schedule_session::commands::files::order_download(
+            &s, sub_board, &format, boneyard,
+        )?;
+        let (dir, _, open) = crate::export::place(&s);
+        (d, dir, open)
+    };
+    let (what, ext) = if format == "xlsx" {
+        ("Spreadsheet", "xlsx")
+    } else {
+        ("Text file", "txt")
+    };
+    crate::export::save_dialog(
+        &window,
+        "Export for a scheduling tool",
+        what,
+        ext,
+        d.name,
+        dir,
+        open.as_deref(),
+        &d.bytes,
+    )
+}
+
+/// Import Strip Order's file: the Open dialog, then its text. Null when cancelled.
+#[tauri::command]
+pub async fn pick_order<R: Runtime>(
+    window: WebviewWindow<R>,
+) -> CmdResult<Option<method_schedule_session::commands::files::OrderTextDto>> {
+    let Some(path) = window
+        .dialog()
+        .file()
+        .set_title("Import strip order")
+        .add_filter("Strip order (CSV or text)", &["csv", "txt", "tsv", "md"])
+        .set_parent(&window)
+        .blocking_pick_file()
+        .and_then(|f| f.into_path().ok())
+    else {
+        return Ok(None);
+    };
+    let bytes = crate::safety::read_limited(&path).map_err(|e| e.to_string())?;
+    method_schedule_session::commands::files::order_text(&session::file_name(&path), &bytes)
+        .map(Some)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub fn preview_order(state: Doc, sub_board: u32, text: String) -> CmdResult<OrderPreviewDto> {
+    method_schedule_session::commands::plan::preview_order(&*state, sub_board, text)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub fn import_order<R: Runtime>(
+    window: WebviewWindow<R>,
+    state: Doc,
+    sub_board: u32,
+    text: String,
+) -> CmdResult {
+    method_schedule_session::commands::plan::import_order(
+        &crate::app::Win(&window),
+        &*state,
+        sub_board,
+        text,
+    )
+}
+
 /// Export Call Sheet Data: the Save dialog, then the file. `format`: `json` or `csv`.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn export_call_sheet<R: Runtime>(

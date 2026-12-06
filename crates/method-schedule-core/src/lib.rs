@@ -19,6 +19,7 @@ pub mod layouts;
 pub mod merge;
 pub mod model;
 pub mod optimize;
+pub mod order;
 pub mod plan;
 pub mod redflags;
 pub mod report_data;

@@ -81,6 +81,13 @@ beyond the reference app (decisions.md, IMP-04 and BYD-01 to BYD-09):
   suggest FILE [--apply] [--sub-board ID]
                                   a strip order grouped by location, set and cast, with
                                   before and after counts; --apply saves it
+  export-order FILE [--out OUT.xlsx | OUT.txt] [--boneyard] [--sub-board ID]
+                                  the scenes as a list for any tool or person to put in
+                                  order, saying what to send back; prints the text unless
+                                  --out is given; --boneyard adds the Boneyard's scenes
+  import-order FILE ANSWER [--apply] [--sub-board ID]
+                                  reads the order sent back (CSV or text), and says what it
+                                  would do or why it can't; --apply saves it
 ";
 
 /// Runs one of this module's commands, or `None` when `cmd` is not one of them.
@@ -107,6 +114,8 @@ pub fn run(cmd: &str, rest: &[String]) -> Option<Result<String, String>> {
         "rename-draft" => rename_draft_cmd(rest),
         "pin" => pin_cmd(rest),
         "suggest" => suggest_cmd(rest),
+        "export-order" => export_order_cmd(rest),
+        "import-order" => import_order_cmd(rest),
         _ => return None,
     })
 }
@@ -799,9 +808,171 @@ fn suggest_cmd(args: &[String]) -> Result<String, String> {
     Ok(out)
 }
 
+fn export_order_cmd(args: &[String]) -> Result<String, String> {
+    use method_schedule_format::{export::xlsx, order_file};
+    let p = args_of(
+        args,
+        "export-order FILE [--out OUT.xlsx | OUT.txt] [--boneyard] [--sub-board ID]",
+        1,
+    )?;
+    let s = load(p[0])?;
+    let (b, sb) = pick(&s, args)?;
+    let boneyard = args.iter().any(|a| a == "--boneyard");
+    let Some(out) = flag(args, "--out") else {
+        if args.iter().any(|a| a == "--out") {
+            return Err("--out needs a file name".to_string());
+        }
+        return order_file::text(&s, b, sb, boneyard).map_err(|e| e.to_string());
+    };
+    let lower = out.to_ascii_lowercase();
+    let bytes = if lower.ends_with(".xlsx") {
+        let wb = order_file::workbook(&s, b, sb, boneyard).map_err(|e| e.to_string())?;
+        xlsx::write(&wb).map_err(|e| e.to_string())?
+    } else if lower.ends_with(".txt") {
+        order_file::text(&s, b, sb, boneyard)
+            .map_err(|e| e.to_string())?
+            .into_bytes()
+    } else {
+        return Err("--out ends in .xlsx or .txt".to_string());
+    };
+    super::write_bytes(out, &bytes)?;
+    Ok(format!("wrote {out}\n"))
+}
+
+fn import_order_cmd(args: &[String]) -> Result<String, String> {
+    use method_schedule_core::order;
+    let p = args_of(
+        args,
+        "import-order FILE ANSWER [--apply] [--sub-board ID]",
+        2,
+    )?;
+    let mut s = load(p[0])?;
+    let (b, sb) = pick(&s, args)?;
+    let size = std::fs::metadata(p[1])
+        .map_err(|e| format!("{}: {e}", p[1]))?
+        .len();
+    if size > method_schedule_format::order_file::MAX_BYTES as u64 {
+        return Err(format!("{}: too big to be a strip order", p[1]));
+    }
+    let bytes = std::fs::read(p[1]).map_err(|e| format!("{}: {e}", p[1]))?;
+    let rows =
+        method_schedule_format::order_file::parse(&bytes).map_err(|e| format!("{}: {e}", p[1]))?;
+    let new = order::plan(&s, b, sb, &rows)
+        .map_err(|e| e.to_string())?
+        .map_err(|no| {
+            format!(
+                "{}: this order can't be used, so nothing was changed.\n{}",
+                p[1],
+                no.lines().join("\n")
+            )
+        })?;
+    let w = s.plan.order_weights();
+    let mut out = format!(
+        "{} scenes over {} days: {} would change day ({} from the Boneyard).\n",
+        new.days.iter().map(Vec::len).sum::<usize>() + new.unscheduled.len(),
+        new.days.len(),
+        new.moved,
+        new.from_boneyard
+    );
+    for (name, a, z) in [
+        (
+            "Shoot days",
+            new.before.shoot_days.into(),
+            new.after.shoot_days.into(),
+        ),
+        (
+            "Cast work days",
+            new.before.cast_days.into(),
+            new.after.cast_days.into(),
+        ),
+        (
+            "Red flag clashes",
+            new.before.red_flag_clashes.into(),
+            new.after.red_flag_clashes.into(),
+        ),
+        ("Cost", new.before.cost(&w), new.after.cost(&w)),
+    ] {
+        out.push_str(&format!("  {name:<20} {a:>5} -> {z}\n"));
+    }
+    for x in &new.warnings {
+        out.push_str(&format!("{x}\n"));
+    }
+    if args.iter().any(|a| a == "--apply") {
+        order::apply(&mut s, &new).map_err(|e| e.to_string())?;
+        save(p[0], &s)?;
+        out.push_str("Saved the new order.\n");
+    } else {
+        out.push_str("Nothing changed; --apply saves this order.\n");
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::run as run_cli;
+
+    /// The list out, its board's own order back, then one day's scenes moved.
+    #[test]
+    fn an_order_goes_out_and_comes_back() {
+        let dir = std::env::temp_dir().join(format!("ms-order-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let at = |n: &str| dir.join(n).to_string_lossy().into_owned();
+        let f = at("fs.mtsc");
+        run(&["sample", "--field-station", &f]).unwrap();
+        let before = std::fs::read(&f).unwrap();
+        for out in ["list.xlsx", "list.txt"] {
+            run(&["export-order", &f, "--out", &at(out)]).unwrap();
+        }
+        assert!(run(&["export-order", &f, "--out", &at("list.pdf")]).is_err());
+        let list = run(&["export-order", &f]).unwrap();
+        assert_eq!(list, std::fs::read_to_string(at("list.txt")).unwrap());
+        assert!(run(&["import-order", &f, &at("list.txt")])
+            .unwrap_err()
+            .contains("Method Schedule made"));
+        assert!(run(&["import-order", &f, &at("list.xlsx")])
+            .unwrap_err()
+            .contains("CSV"));
+        // Every scene, five a day, as a tool might answer.
+        let keys: Vec<&str> = list
+            .split("\nSCENES\n")
+            .nth(1)
+            .unwrap()
+            .lines()
+            .map_while(|l| l.split(',').next().filter(|k| !k.is_empty()))
+            .skip(1)
+            .collect();
+        assert_eq!(keys.len(), 90);
+        let answer: String = keys
+            .iter()
+            .enumerate()
+            .map(|(i, k)| format!("{k},{}\n", i / 5 + 1))
+            .collect();
+        let a = at("answer.csv");
+        std::fs::write(&a, format!("Strip ID,Day\n{answer}")).unwrap();
+        let said = run(&["import-order", &f, &a]).unwrap();
+        assert!(said.contains("90 scenes over 18 days"), "{said}");
+        assert_eq!(
+            std::fs::read(&f).unwrap(),
+            before,
+            "a preview writes nothing"
+        );
+        run(&["import-order", &f, &a, "--apply"]).unwrap();
+        run(&["check", &f]).unwrap();
+        assert!(run(&["import-order", &f, &a])
+            .unwrap()
+            .contains(" 0 would change day"));
+        // One left out: refused by name, nothing written.
+        let now = std::fs::read(&f).unwrap();
+        std::fs::write(
+            &a,
+            format!("Strip ID,Day\n{}", answer.split_once('\n').unwrap().1),
+        )
+        .unwrap();
+        let no = run(&["import-order", &f, &a, "--apply"]).unwrap_err();
+        assert!(no.contains("Missing (1)") && no.contains(keys[0]), "{no}");
+        assert_eq!(std::fs::read(&f).unwrap(), now);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     fn run(args: &[&str]) -> Result<String, String> {
         run_cli(&args.iter().map(|s| s.to_string()).collect::<Vec<_>>())

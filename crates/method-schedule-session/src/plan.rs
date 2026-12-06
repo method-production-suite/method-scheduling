@@ -800,6 +800,73 @@ pub struct SuggestionDto {
     pub weights: Vec<WeightDto>,
 }
 
+/// A strip order read from outside (decision 254): what it would do, or why it can't.
+#[derive(Clone, Debug, Serialize)]
+pub struct OrderPreviewDto {
+    pub sub_board: u32,
+    pub sub_board_name: String,
+    /// Why it was refused, a line each; empty when it can be applied.
+    pub refused: Vec<String>,
+    pub scenes: usize,
+    pub days: usize,
+    /// Scenes that would be on another day than now.
+    pub moved: usize,
+    pub from_boneyard: usize,
+    pub rows: Vec<ScoreRow>,
+    /// What to look at first.
+    pub warnings: Vec<String>,
+}
+
+/// Reads the answer in `text` against sub-board `sub`: the order, or why not, a line each.
+fn read_order(
+    s: &Schedule,
+    sub: u32,
+    text: &str,
+) -> Result<Result<method_schedule_core::order::NewOrder, Vec<String>>, String> {
+    let (b, sb) = ids(s, sub)?;
+    let rows = match method_schedule_format::order_file::parse(text.as_bytes()) {
+        Ok(r) => r,
+        Err(e) => return Ok(Err(vec![e])),
+    };
+    Ok(method_schedule_core::order::plan(s, b, sb, &rows)
+        .map_err(upper)?
+        .map_err(|no| no.lines()))
+}
+
+/// Import Strip Order's preview.
+pub fn order_preview(s: &Schedule, sub: u32, text: &str) -> Result<OrderPreviewDto, String> {
+    let mut out = OrderPreviewDto {
+        sub_board: sub,
+        sub_board_name: sub_ref(s, sub)?.1.name.clone(),
+        refused: Vec::new(),
+        scenes: 0,
+        days: 0,
+        moved: 0,
+        from_boneyard: 0,
+        rows: Vec::new(),
+        warnings: Vec::new(),
+    };
+    match read_order(s, sub, text)? {
+        Err(why) => out.refused = why,
+        Ok(new) => {
+            out.scenes = new.days.iter().map(Vec::len).sum::<usize>() + new.unscheduled.len();
+            out.days = new.days.len();
+            out.moved = new.moved;
+            out.from_boneyard = new.from_boneyard;
+            out.rows = rows(&new.before, &new.after, &s.plan.order_weights());
+            out.warnings = new.warnings;
+        }
+    }
+    Ok(out)
+}
+
+/// Applies the answer in `text`, read again: the same checks as the preview's.
+pub fn apply_read_order(s: &mut Schedule, sub: u32, text: &str) -> Result<usize, String> {
+    let new = read_order(s, sub, text)?.map_err(|why| why.join(" "))?;
+    method_schedule_core::order::apply(s, &new).map_err(upper)?;
+    Ok(new.days.iter().map(Vec::len).sum::<usize>() + new.unscheduled.len())
+}
+
 /// A draft's color and date in words, as the Breakdown tab and the board's mark say it.
 pub fn draft_text(d: &p::Draft) -> String {
     match d.date {

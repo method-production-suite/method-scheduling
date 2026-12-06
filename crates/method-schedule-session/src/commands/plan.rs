@@ -353,6 +353,38 @@ pub fn apply_suggested_order<W: Shell + ?Sized, D: DocLock + ?Sized>(
     )
 }
 
+/// The `preview_order` command: Import Strip Order's answer read, nothing changed.
+pub fn preview_order<D: DocLock + ?Sized>(
+    state: &D,
+    sub_board: u32,
+    text: String,
+) -> CmdResult<OrderPreviewDto> {
+    order_preview(state.lock().schedule(), sub_board, &text)
+}
+
+/// The `import_order` command: the same answer, on the board, as one undo step.
+pub fn import_order<W: Shell + ?Sized, D: DocLock + ?Sized>(
+    window: &W,
+    state: &D,
+    sub_board: u32,
+    text: String,
+) -> CmdResult {
+    let mut s = state.lock();
+    let n = s.edit(|x| apply_read_order(x, sub_board, &text))?;
+    let what = if n == 1 {
+        "1 scene".to_string()
+    } else {
+        format!("{n} scenes")
+    };
+    finish(
+        &window,
+        &s,
+        Some(format!(
+            "Put {what} in the imported order. Undo puts them back."
+        )),
+    )
+}
+
 /// Print Call Sheet: the same data as the JSON export (docs/CALLSHEET.md), for the page to
 /// lay out as a printed sheet (decision 207).
 pub fn call_sheet_data<D: DocLock + ?Sized>(

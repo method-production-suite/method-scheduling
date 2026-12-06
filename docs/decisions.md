@@ -6069,3 +6069,32 @@ leaves M1; if the owner wants it, it comes back as a strip height option.
 - Tests: the format's round trip and refusals, the `.mscenes` reader (good, bad, cast,
   repeated, omitted), matching by id (rename, a taken name, a category change, an id on
   another element, quantities by hand), and the MCP's import of a tagged `.mscenes` file.
+
+## 254. A strip order worked out somewhere else (2026-12-06)
+
+- **Asked for** by a user (discussion 162): put the schedule through an AI tool of their own
+  that can't use MCP, and bring the result back. The owner said build it. Nothing in the app
+  is AI and nothing is sent anywhere: a file goes out, and a file or pasted text comes back.
+- **Out** (Plan > Export for a Scheduling Tool, `export-order`): a spreadsheet, or one plain
+  text file to attach or paste. A short note says what to send back; then the scenes (key,
+  scene, set, I/E, time of day, location, pages, shoot time, cast, other elements, the day now,
+  and Stay for a pinned or finished scene), the dates elements can't work, and each shoot day's
+  date. Synopses, comments, element and red flag notes and custom properties stay out: the
+  list may go to anyone, and a red flag's note can be private.
+- **Back** (Plan > Import Strip Order, `import-order`): a table with a Strip ID column and a Day
+  column; every other column is ignored. Read from CSV, tab or semicolon text, a fenced block or
+  a Markdown table, with words around it, since that is how chat tools answer. The last such
+  table counts. No spreadsheet files: the app has no reader for other people's.
+- **The answer isn't trusted.** At most 4 MB and 20,000 rows. Every scene that went out must
+  be there exactly once, and the days numbered from 1 with none left out; else it is refused
+  with a plain list of what is missing, doubled or unknown, and nothing changes. A scene column
+  is checked against the keys when there is one: a few wrong is a warning, most wrong is another
+  schedule's list. The Boneyard's scenes come all or not at all.
+- **Applying it** is one undo step, after a preview with the counts Suggest Strip Order shows.
+  Day breaks keep their ids in order, so day 1 keeps its call time; ones left over are parked in
+  the Boneyard. Banners and omitted scenes stay on their days. Moving a pinned or finished scene
+  is a warning, not a refusal: the person asked for this order.
+- **Not built**: the breakdown by import and export, and dates instead of day numbers.
+- Tests: `order::tests` (forty random orders of Field Station among them),
+  `order_file::tests` (every likely shape of answer, and bytes of any kind), the browser host's
+  (out, back, one undo step) and the command line's.

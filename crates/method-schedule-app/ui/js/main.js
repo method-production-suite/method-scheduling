@@ -2091,6 +2091,10 @@ Object.assign(
       return row && row.list !== null && row.list !== undefined ? row.list : shownSub().id;
     },
     selected: () => state.selected,
+    hasScenes: (sub) => {
+      const sb = state.view.board.sub_boards.find((x) => x.id === sub);
+      return !!sb && sb.len > 0;
+    },
     scenes: () => pickedRows().filter((r) => r.kind === 'scene').map((r) => r.id),
   }),
 );

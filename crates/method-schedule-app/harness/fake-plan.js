@@ -639,6 +639,23 @@ export function planFakes(ctx) {
         sb.strips = order.map((id) => byId.get(id));
       }, `Moved ${what} into the suggested order. Undo puts them back.`);
     },
+    export_order: ({ format }) => ({ done: true, file: `Harbor Light - Scenes to Schedule.${format}` }),
+    pick_order: () => ({ name: 'answer.csv', text: 'Strip ID,Day\nS1,1\nS2,1' }),
+    preview_order: ({ sub_board, text }) => {
+      const ok = /strip id/i.test(text);
+      return {
+        sub_board,
+        sub_board_name: subOf(model(), sub_board).name,
+        refused: ok ? [] : ["There's no table with a Strip ID column and a Day column in that."],
+        scenes: 4,
+        days: 2,
+        moved: 3,
+        from_boneyard: 1,
+        warnings: ok ? ['S118 (scene 2) is pinned, and would leave day 1.'] : [],
+        rows: ok ? [{ label: 'Shoot days', before: 3, after: 2 }, { label: 'Cast work days', before: 6, after: 5 }, { label: 'Red flag clashes', before: 0, after: 1 }, { label: 'Cost', before: 35, after: 41 }] : [],
+      };
+    },
+    import_order: () => planEdit(() => {}, 'Put 4 scenes in the imported order. Undo puts them back.'),
     export_call_sheet: ({ day, format }) => ({ done: true, file: `Harbor Light - Call Sheet Day ${day}.${format}` }),
     // Print Call Sheet's data, in the JSON export's shape (docs/CALLSHEET.md). Invented and
     // fixed: enough for the page's layout, not worked out from the fake board.

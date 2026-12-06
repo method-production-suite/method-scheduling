@@ -128,6 +128,8 @@ pub const COMMANDS: &[&str] = &[
     "pin_strips",
     "suggest_order",
     "apply_suggested_order",
+    "preview_order",
+    "import_order",
     "call_sheet_data",
     "shoot_day_count",
     "report_data",
@@ -170,6 +172,7 @@ pub const READS: &[&str] = &[
     "locks_data",
     "drift_data",
     "suggest_order",
+    "preview_order",
     "call_sheet_data",
     "shoot_day_count",
     "report_data",
@@ -1286,6 +1289,18 @@ mod plan_cmds {
                 crate::commands::plan::apply_suggested_order(
                     &window, state, sub_board, order,
                 )
+            }),
+            "preview_order" => call!(command, a, snake {
+                sub_board: u32,
+                text: String,
+            } => {
+                crate::commands::plan::preview_order(state, sub_board, text)
+            }),
+            "import_order" => call!(command, a, snake {
+                sub_board: u32,
+                text: String,
+            } => {
+                crate::commands::plan::import_order(&window, state, sub_board, text)
             }),
             "call_sheet_data" => call!(command, a, snake {
                 sub_board: u32,

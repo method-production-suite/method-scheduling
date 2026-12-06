@@ -155,6 +155,16 @@ you can check. It gives a better answer the more it knows:
    Apply moves the strips, and Undo takes it back. Pin Strips keeps a scene where it is, and
    Weights says what matters most.
 
+### With an AI tool, a spreadsheet or another person
+
+1. Plan > Export for a Scheduling Tool makes a list of your scenes, with a note saying what
+   to send back. Method Schedule sends it nowhere: you choose who gets it, and they can read
+   your scene numbers, sets, cast and the dates people can't work.
+2. Give the file to your tool, and copy its answer.
+3. Plan > Import Strip Order: paste the answer, or choose its file. You see what would
+   change first. Every scene has to be there once, or the app says what is missing and
+   changes nothing. Undo takes it back.
+
 ## Red flags and conflicts
 
 A **red flag** says an element can't work on some dates (hard) or would rather not (soft):
