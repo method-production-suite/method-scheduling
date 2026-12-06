@@ -361,7 +361,8 @@ export function filterShortcuts(groups, text) {
  * `{ kind: 'h1' | 'h2' | 'h3' | 'p' | 'pre', text }` and `{ kind: 'ul', items: [text] }`.
  * Only what the guide and the third-party notices use: headings, paragraphs, `- ` lists
  * (a wrapped line joining the one before) and fenced blocks kept line for line (the
- * license texts, decision 219). Nothing in it is ever HTML.
+ * license texts, decision 219). A picture is left out: release notes carry them for the
+ * website, and this page shows text only. Nothing in it is ever HTML.
  */
 export function guideBlocks(text) {
   const out = [];
@@ -383,7 +384,8 @@ export function guideBlocks(text) {
       out.push((fence = { kind: 'pre', text: '' }));
       continue;
     }
-    const line = raw.trimEnd();
+    const line = raw.replace(/!\[[^\]]*\]\([^)]*\)/g, '').trimEnd();
+    if (raw.trim() && !line.trim()) continue; // a picture on a line of its own
     const heading = /^(#{1,3}) (.*)$/.exec(line);
     if (!line.trim()) {
       close();
