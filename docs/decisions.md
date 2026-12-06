@@ -6158,3 +6158,20 @@ leaves M1; if the owner wants it, it comes back as a strip height option.
   Adding is one undo step.
 - Tests: `breakdown::tests`, `breakdown_file::tests`, the browser host's (out, back, one undo
   step) and the command line's.
+
+## 258. Windows and Linux say a new version is out (2026-12-06)
+
+- **Why**: those copies can't update themselves yet, so their people never heard of a release.
+  MOrg approved the design for every app.
+- **What**: the Mac's timer, switch (Help > Check for Updates Automatically) and Check for
+  Updates; then "Method Schedule 0.10.0 is available" where Update ready shows on a Mac, with
+  Download, which opens our own page. Nothing is downloaded or run.
+- **The manifest isn't trusted.** Only `version` is read, from at most 1 MB, over https from the
+  updater's hosts. It must be a plain version: a pre-release never counts, and three numbers are
+  all that reach the page. The address Download opens is in the code.
+- **A check that fails** leaves a notice already showing as it was.
+- **TLS**: the updater plugin builds reqwest with no TLS provider and installs ring's itself just
+  before its own request. Ours does the same, or building the client would panic on the check's
+  thread and the notice would never show. A test builds it.
+- Tests: the state machine, versions good and bad, every system's reasons not to check, no
+  per-system `tauri.conf.json`, and one that goes online, run by hand.

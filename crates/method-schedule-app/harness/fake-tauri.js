@@ -2376,7 +2376,7 @@ const commands = {
     return notes;
   },
   open_link: ({ which }) => {
-    if (!['website', 'suite', 'bug'].includes(which)) throw "That isn't a link the app opens.";
+    if (!['website', 'suite', 'bug', 'download'].includes(which)) throw "That isn't a link the app opens.";
     (window.__links ||= []).push(which);
     return null;
   },

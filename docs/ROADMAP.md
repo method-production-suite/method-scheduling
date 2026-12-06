@@ -360,7 +360,8 @@ without the dialog are M3's rows.
   Australia's south-east, New Zealand's, Israel's, Egypt's and mainland Chile's (a location
   with none keeps one UTC offset; decisions.md, entries 193 and 230), and
   sending call sheets (it needs a service, BYD-03).
-- **Updates and releases**: updates on Windows and Linux. The update manifest lists only
+- **Updates and releases**: updates that install themselves on Windows and Linux, which say a
+  new version is out (entry 258). The update manifest lists only
   the Mac app (`scripts/update-manifest.py`); the Windows and Linux downloads are installed
   by hand. Signed, notarized releases with the updater and its key are in (entries 196,
   213 and 214; APP.md, "Updates and releases").

@@ -807,6 +807,8 @@ test('updates: an automatic check is silent, one the user asked for answers (dec
   assert.match(L.updateMessage(st({ said: 'unavailable', available: false })).text, /methodschedule\.com/);
   assert.equal(L.updateMessage(st({ said: 'install-failed', phase: 'ready' })).error, true);
   assert.equal(L.updateMessage(st({ phase: 'installing' })).text, 'Installing the update…');
+  assert.equal(L.updateMessage(st({ phase: 'available', version: '0.2.0' })), null, 'so is a version to download');
+  assert.deepEqual(L.updateMessage(st({ phase: 'available', version: '0.2.0', said: 'newer' })), { text: 'Method Schedule 0.2.0 is available.', error: false });
   assert.equal(L.updateMessage(null), null);
 });
 

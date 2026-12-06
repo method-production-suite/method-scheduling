@@ -46,8 +46,9 @@ Website: [methodschedule.com](https://methodschedule.com).
 | Windows, 64-bit | Yes, an installer (`.exe`) | Not signed, and no certificate is planned: Windows warns that the publisher is unknown before it opens | Automated tests weekly; people outside the project have used it, and reports are welcome |
 | Linux, 64-bit | Yes, `.deb` and AppImage | Not signed | Automated tests weekly; people outside the project have used it, and reports are welcome |
 
-Not there yet: updates inside the app on Windows and Linux, and a hands-on check of
-printing, keys and file types on Windows and Linux. The full list is under
+On Windows and Linux the app tells you when a new version is out, and you download it from
+the website (Help > Check for Updates Automatically turns that off). Not there yet: updates
+that install themselves there, and a hands-on check of printing, keys and file types. The full list is under
 [On the roadmap](#on-the-roadmap). Windows and Linux: help us get there.
 
 ## Help build it

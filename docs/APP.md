@@ -1465,7 +1465,12 @@ against the public key in `tauri.conf.json` before keeping it; then the footer s
 unsaved changes get the question), installs and starts again. Help > **Check for
 Updates…** checks now and answers in the status line; an automatic check says nothing.
 Requests stay on https and on github.com and its two download hosts, redirects included.
-What's New shows once after an update. macOS only for now.
+What's New shows once after an update.
+
+**On Windows and Linux** (entry 258) the app installs nothing: on the same timer, switch and
+menu item it reads `version` from `latest.json`, and a newer release shows in the footer as
+**Method Schedule 0.10.0 is available** with **Download**, which opens
+https://methodschedule.com/#download. The `update-status` phase is then `available`.
 
 **The key** (decision 214): the owner's minisign key `460428DB6D38CE76`, made with
 `cargo tauri signer generate -w ~/.tauri/method-schedule-updater.key`. The public key is
