@@ -5,7 +5,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 
 const source = readFileSync(new URL('../ui/js/logic.js', import.meta.url), 'utf8');
 const L = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
@@ -885,4 +885,26 @@ test('a draft color has its swatch, whatever round it is on', () => {
   assert.equal(draftColorClass('Blue 4'), 'dc-blue');
   assert.equal(draftColorClass('Director pass'), 'dc-other');
   assert.equal(draftColorClass(''), 'dc-other');
+});
+
+test("What's New leaves pictures out, in every version's notes", () => {
+  assert.deepEqual(L.guideBlocks('## A\n\n![Alt, with words](../x.png)\n\n- one ![p](y.png)\n'), [
+    { kind: 'h2', text: 'A' },
+    { kind: 'ul', items: ['one'] },
+  ]);
+  // A picture's line doesn't split the paragraph around it; a fenced block is kept as it is.
+  assert.deepEqual(L.guideBlocks('a\n![p](y.png)\nb'), [{ kind: 'p', text: 'a b' }]);
+  assert.equal(L.guideBlocks('```\n![p](y.png)\n```')[0].text, '![p](y.png)');
+  const dir = new URL('../../../docs/releases/', import.meta.url);
+  const notes = readdirSync(dir).filter((f) => f.endsWith('.md'));
+  let pictures = 0;
+  for (const f of notes) {
+    const md = readFileSync(new URL(f, dir), 'utf8');
+    for (const [, alt] of md.matchAll(/!\[([^\]]*)\]/g)) {
+      pictures += 1;
+      const shown = L.guideBlocks(md).flatMap((b) => b.items || [b.text]).join('\n');
+      assert.ok(!shown.includes(alt), `${f}: ${alt}`);
+    }
+  }
+  assert.ok(pictures > 0, 'some notes have pictures');
 });

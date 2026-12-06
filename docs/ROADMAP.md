@@ -24,18 +24,16 @@ section. Everything else on this page goes ahead without waiting.
   box and Find in the Boneyard.
 
 **Needs the owner's hands or hardware**
-- **The update and both-chips tests**, about five minutes on the Mac, on 0.9.0 (the
-  newest release). Ready to run:
-  1. **The update.** With any earlier version installed, Help > Check for Updates offers
-     0.9.0, installs it and restarts into it (Method Schedule > About says 0.9.0).
-  2. **Both chips.** In Terminal, this prints `x86_64 arm64`:
-     `lipo -archs "/Applications/Method Schedule.app/Contents/MacOS/method-schedule-app"`
-  3. **The Intel half opens** (the one check that needs the screen). In Terminal:
-     `arch -x86_64 "/Applications/Method Schedule.app/Contents/MacOS/method-schedule-app"`
-     opens the window under Rosetta; Help > Open Sample shows Field Station; then quit.
-  4. **A checksum.** Download `Method-Schedule-macOS.dmg` and `SHA256SUMS` from the v0.9.0
+- **The update and checksum tests**, about three minutes on the Mac. Ready to run:
+  1. **The update**, when the next release is out: with 0.9.0 installed, Help > Check for
+     Updates offers it, installs it and restarts into it (Method Schedule > About says the
+     new version).
+  2. **A checksum.** Download `Method-Schedule-macOS.dmg` and `SHA256SUMS` from the v0.9.0
      release; in that folder, `shasum -a 256 -c SHA256SUMS --ignore-missing` prints
      `Method-Schedule-macOS.dmg: OK`.
+
+  Done on 0.9.0 (December 2026, run by MOrg on the owner's go): both chips are in the app, and
+  its Intel half opens under Rosetta and shows Field Station.
 
   Background and the earlier runs: [research/release-0.3.0.md](research/release-0.3.0.md).
 - **Left over from screen block 8** (2026-11-06; results in
