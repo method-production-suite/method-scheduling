@@ -1799,6 +1799,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "method-csv"
+version = "0.1.0"
+source = "git+https://github.com/method-production-suite/method-libs?rev=5afe7271b55fbdc3f5257825523464b1915124fc#5afe7271b55fbdc3f5257825523464b1915124fc"
+dependencies = [
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "method-ical"
 version = "0.1.0"
 source = "git+https://github.com/method-production-suite/method-libs?rev=5afe7271b55fbdc3f5257825523464b1915124fc#5afe7271b55fbdc3f5257825523464b1915124fc"
@@ -1841,6 +1849,7 @@ name = "method-schedule-format"
 version = "0.9.0"
 dependencies = [
  "chrono",
+ "method-csv",
  "method-ical",
  "method-schedule-core",
  "serde",

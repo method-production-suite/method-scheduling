@@ -2,7 +2,7 @@
 //!
 //! - Records end in CRLF, the last one too. The header row comes first.
 //! - CSV quotes a field only when it has to (a comma, a double quote, CR or LF in it) and
-//!   doubles any double quote inside.
+//!   doubles any double quote inside (`method_csv::push_field`).
 //! - Tab-delimited text never quotes, so tabs and line breaks inside a field become
 //!   spaces.
 //! - Whole numbers are plain digits, dates are `YYYY-MM-DD`.
@@ -91,14 +91,10 @@ fn is_plain_number(s: &str) -> bool {
     digits > 0 && points <= 1
 }
 
+/// RFC 4180 quoting from `method-csv` (SUITE-STANDARDS.md section 9): quoted only for a
+/// comma, a double quote, CR or LF, with quotes doubled. The tests below hold the bytes.
 fn push_csv_field(out: &mut String, s: &str) {
-    if s.contains([',', '"', '\r', '\n']) {
-        out.push('"');
-        out.push_str(&s.replace('"', "\"\""));
-        out.push('"');
-    } else {
-        out.push_str(s);
-    }
+    method_csv::push_field(out, s, ',');
 }
 
 fn push_tsv_field(out: &mut String, s: &str) {
@@ -113,6 +109,43 @@ fn push_tsv_field(out: &mut String, s: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The quoting before method-csv, kept to hold the new one to the same bytes.
+    fn quoted_before(s: &str) -> String {
+        if s.contains([',', '"', '\r', '\n']) {
+            format!("\"{}\"", s.replace('"', "\"\""))
+        } else {
+            s.to_string()
+        }
+    }
+
+    #[test]
+    fn method_csv_quotes_exactly_as_before() {
+        for s in [
+            "",
+            "plain",
+            "a,b",
+            "\"",
+            "\"\"",
+            "say \"hi\"",
+            "line\nbreak",
+            "cr\ronly",
+            "crlf\r\nend",
+            "tab\there",
+            "semi;colon",
+            "Café, Zoë",
+            "日本語,テキスト",
+            "  spaced  ",
+            "'quoted'",
+            ",",
+            "\",\"",
+            "\u{feff}bom",
+        ] {
+            let mut out = String::new();
+            push_csv_field(&mut out, s);
+            assert_eq!(out, quoted_before(s), "{s:?}");
+        }
+    }
 
     fn sheet(rows: Vec<Vec<Cell>>) -> Sheet {
         Sheet {
