@@ -710,6 +710,8 @@ table.el-table { width: 100%; min-width: 0; }
 .el-image-name { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 table.el-days { width: auto; }
 .el-days .el-code { font-family: var(--mono); font-size: 11px; }
+.el-days .rf-words { color: var(--error); font-weight: 600; }
+.el-days .rf-quiet { color: var(--muted); }
 .bd-qty { font: 11px/18px var(--mono); border: none; background: none; color: var(--muted); cursor: pointer; padding: 0 3px; border-radius: 3px; margin-left: auto; opacity: 0.55; }
 .bd-qty.set { opacity: 1; color: var(--text); }
 .bd-chip:hover .bd-qty, .bd-qty:focus-visible { opacity: 1; background: var(--surface); }

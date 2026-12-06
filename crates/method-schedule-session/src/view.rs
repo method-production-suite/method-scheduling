@@ -1723,6 +1723,21 @@ pub struct ElementDayDto {
     pub code: String,
     /// What the code means, in words.
     pub text: &'static str,
+    /// The day counts as work or an event: it has a code, and isn't only held.
+    pub counts: bool,
+    /// The element's red flags covering the date, in the order added (issue #163).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub red_flags: Vec<ElementDayFlagDto>,
+}
+
+/// A red flag covering one of an element's dates.
+#[derive(Clone, Debug, Serialize)]
+pub struct ElementDayFlagDto {
+    pub red_flag_type: u32,
+    /// `Unavailable, soft: Would rather not` (the note left out when there is none).
+    pub text: String,
+    /// The element works, or is at a counted event, that date: the ⚑ the board shows.
+    pub clash: bool,
 }
 
 /// Element `element`'s days and dates on sub-board `sub`.
@@ -1765,6 +1780,14 @@ pub fn element_days(s: &Schedule, sub: u32, element: u32) -> Result<ElementDaysD
         }
         d = d.add_days(1);
     }
+    let clashes: std::collections::HashSet<_> =
+        method_schedule_core::redflags::red_flags(s, b.id, sb.id)
+            .map_err(|e| e.to_string())?
+            .clashes
+            .into_iter()
+            .filter(|c| c.element == e.id)
+            .map(|c| (c.date, c.flag))
+            .collect();
     for (date, cell) in &r.cells {
         let text = match cell {
             Cell::Work { .. } => "works",
@@ -1780,8 +1803,19 @@ pub fn element_days(s: &Schedule, sub: u32, element: u32) -> Result<ElementDaysD
             date: date.to_string(),
             weekday: weekday(*date),
             shoot_day: numbers.get(date).copied(),
-            code: cell.code(),
+            counts: !cell.code().is_empty() && !matches!(cell, Cell::Hold),
+            code: cell.code_with(&s.dood_codes),
             text,
+            red_flags: e
+                .red_flags
+                .iter()
+                .filter(|f| f.dates.covers(*date))
+                .map(|f| ElementDayFlagDto {
+                    red_flag_type: f.kind.0,
+                    text: crate::redflags::flag_text(s, f),
+                    clash: clashes.contains(&(*date, f.id)),
+                })
+                .collect(),
         });
     }
     Ok(out)
@@ -3281,6 +3315,66 @@ mod tests {
         let _ = props;
     }
 
+    /// Issue #163: Field Station's RANGER would rather not work 2027-05-24, and does. Days and
+    /// dates shows the flag on that date and no other, as a clash; on a date the element
+    /// only fills the gap, it shows without one; and the codes are the schedule's letters.
+    #[test]
+    fn days_and_dates_show_the_red_flags_on_their_dates() {
+        use method_schedule_core::model::RedFlagDates;
+        let mut s = Session::with_schedule(method_schedule_core::sample::field_station(), None);
+        let sb = first_sub(s.schedule());
+        let id = |s: &Session, n: &str| {
+            s.schedule()
+                .elements
+                .iter()
+                .find(|e| e.name == n)
+                .unwrap()
+                .id
+        };
+        let ranger = id(&s, "RANGER");
+        let d = element_days(s.schedule(), sb, ranger.0).unwrap();
+        let flagged: Vec<_> = d.days.iter().filter(|x| !x.red_flags.is_empty()).collect();
+        assert_eq!(flagged.len(), 1);
+        assert_eq!(flagged[0].date, "2027-05-24");
+        assert_eq!(flagged[0].text, "works");
+        assert_eq!(
+            flagged[0].red_flags[0].text,
+            "Unavailable, soft: Would rather not"
+        );
+        assert!(flagged[0].red_flags[0].clash);
+
+        // A flag over the whole row clashes only where the element works or has an event.
+        let (first, last) = (
+            d.days[0].date.clone(),
+            d.days[d.days.len() - 1].date.clone(),
+        );
+        s.edit(|x| {
+            x.element_mut(ranger).unwrap().red_flags[0].dates = RedFlagDates::Range {
+                from: first.parse().unwrap(),
+                to: last.parse().unwrap(),
+            };
+            x.element_mut(ranger).unwrap().red_flags[0].note.clear();
+            x.dood_codes.work = "X".into();
+            Ok(())
+        })
+        .unwrap();
+        let d = element_days(s.schedule(), sb, ranger.0).unwrap();
+        assert!(d.days.iter().all(|x| x.red_flags.len() == 1));
+        assert!(
+            d.days.iter().any(|x| !x.counts),
+            "RANGER has days off in the row"
+        );
+        for x in &d.days {
+            assert_eq!(x.red_flags[0].clash, x.counts, "{} {}", x.date, x.text);
+            assert_eq!(x.red_flags[0].text, "Unavailable, soft");
+        }
+        // As many as the Elements table's own count, and the letters are the schedule's.
+        let (b, sub) = sub_ref(s.schedule(), sb).unwrap();
+        let n = crate::redflags::count_by_element(s.schedule(), b, sub)[&ranger];
+        assert_eq!(d.days.iter().filter(|x| x.red_flags[0].clash).count(), n);
+        assert!(d.days[0].code.contains('X') && !d.days[0].code.contains('W'));
+    }
+
     #[test]
     fn the_elements_view_has_events_conflicts_days_and_header_fields() {
         use method_schedule_core::model::{ElementId, Event, EventKind};
@@ -3331,6 +3425,7 @@ mod tests {
         assert_eq!(d.days[0].date, "2027-03-01");
         assert_eq!(d.days[0].shoot_day, Some(1));
         assert!(d.days[0].code.starts_with("FT"));
+        assert!(d.days[0].counts && d.days.iter().all(|x| x.red_flags.is_empty()));
         assert!(element_days(s.schedule(), sb, 999_999).is_err());
         assert!(element_days(s.schedule(), sb, ElementId(kit.0).0).is_ok());
         // A header field as a category, in the Elements tab and the day out of days.

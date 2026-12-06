@@ -739,10 +739,28 @@ export function createElements(host, actions) {
       ed.daysNote.textContent = d.empty;
       return;
     }
-    const work = d.days.filter((x) => x.code && x.code !== 'H').length;
-    ed.daysNote.textContent = `${d.days.length} dates from the first to the last; ${work} with a code that counts as work or an event.`;
+    const work = d.days.filter((x) => x.counts).length;
+    const clashes = d.days.filter((x) => (x.red_flags || []).some((f) => f.clash)).length;
+    const flagged = clashes ? ` ${clashes === 1 ? '1 date clashes' : `${clashes} dates clash`} with a red flag.` : '';
+    ed.daysNote.textContent = `${d.days.length} dates from the first to the last; ${work} with a code that counts as work or an event.${flagged}`;
     const head = el('tr', {}, ...['Date', 'Day', 'Shoot day', 'Code', 'What'].map((t) => el('th', { attrs: { scope: 'col' }, text: t })));
-    const rows = d.days.map((x) => el('tr', {}, el('td', { text: showDate(x.date) }), el('td', { text: x.weekday }), el('td', { class: 'n', text: x.shoot_day === null ? '' : x.shoot_day }), el('td', { class: 'el-code', text: x.code }), el('td', { text: x.text })));
+    const rows = d.days.map((x) => {
+      // The ⚑ the board and calendar show, on a date the element works (or has an event)
+      // that a red flag rules out. A flag on a date it only fills is in the words alone.
+      const flags = x.red_flags || [];
+      const clash = flags.find((f) => f.clash);
+      const mark = clash ? el('span', { class: `rf-mark rft-${Number(clash.red_flag_type)}`, text: '⚑', attrs: { 'aria-hidden': 'true' } }) : null;
+      const words = flags.map((f) => `${f.clash ? 'Red flag' : 'Red flag, no clash'}: ${f.text}`).join('; ');
+      return el(
+        'tr',
+        {},
+        el('td', {}, mark, showDate(x.date)),
+        el('td', { text: x.weekday }),
+        el('td', { class: 'n', text: x.shoot_day === null ? '' : x.shoot_day }),
+        el('td', { class: 'el-code', text: x.code }),
+        el('td', {}, words ? `${x.text}. ` : x.text, words ? el('span', { class: clash ? 'rf-words' : 'rf-quiet', text: words }) : null),
+      );
+    });
     ed.days.replaceChildren(el('thead', {}, head), el('tbody', {}, ...rows));
   }
 

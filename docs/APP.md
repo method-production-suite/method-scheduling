@@ -471,7 +471,9 @@ flag on KIT for 2027-03-02 marks scene 3, that date and KIT's cell.
     thumbnail Rust reads; × takes an image off, the file stays), **New Event…** (the event
     editor with this element picked, saved to the sub-board's calendar), and **Days and
     dates on** the sub-board: every date of its day out of days row with the shoot day,
-    the code and what it means.
+    the code and what it means. A date it works that one of its red flags rules out has the
+    red ⚑ the board shows and the flag in words; a flag on a date it doesn't work is in words
+    only (issue #163).
   - **Merge**: tick two or more elements, choose Merge, and pick the one to keep. Every
     sheet and event that listed any of them lists it once.
   - **Renumber**: from a start number, in the order shown (by the sorted column when one
@@ -1281,7 +1283,7 @@ differs from the one last saved, so undoing back to the saved state is clean.
 | `merge_sheets` | `board`, `sheets` (in the order selected) | the view, with `sheet` the surviving sheet and `strip` its strip on `board` |
 | `duplicate_sheets` | `board`, `sheets` (one or more) | the view, with `strips` the copies' strips on `board` and `sheet` the last copy |
 | `elements_view` | `sub_board`, `category` (may be null), `header` (a `reports::HeaderField` key: `set`, `location`, `unit`, `episode`, `int_ext`, `time_of_day`, `script_day`, `sequence`, or null) | the Elements tab: every category, the header fields, and that category's elements (the first category's when it is gone or null) or the header field's values; `all_elements` for the links editor |
-| `element_days` | `sub_board`, `element` | `{element, name, sub_board, days: [{date, weekday, shoot_day, code, text}], empty}` |
+| `element_days` | `sub_board`, `element` | `{element, name, sub_board, days: [{date, weekday, shoot_day, code, text, counts, red_flags: [{red_flag_type, text, clash}]}], empty}` |
 | `add_property`, `rename_property` | `category`, `name`; `category`, `at`, `name` | the view |
 | `move_property`, `delete_property` | `category`, `at`, `to`; `category`, `at` | the view |
 | `set_property_value` | `element`, `name`, `value` (empty clears it) | the view |

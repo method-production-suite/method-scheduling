@@ -1348,7 +1348,7 @@ function elementDays(element, sub) {
   for (let i = row.span[0]; i <= row.span[1]; i++) {
     const d = grid.dates[i];
     const code = row.cells[i];
-    out.days.push({ date: d.date, weekday: d.weekday, shoot_day: d.shoot_day, code, text: code ? 'works' : 'counts nowhere' });
+    out.days.push({ date: d.date, weekday: d.weekday, shoot_day: d.shoot_day, code, text: code ? 'works' : 'counts nowhere', counts: !!code && code !== 'H' });
   }
   return out;
 }

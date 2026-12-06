@@ -397,6 +397,17 @@ pub fn clash_text(s: &Schedule, c: &Clash) -> String {
     format!("{name}, {}, {dates}, {firm}", type_label(s, c.kind))
 }
 
+/// One flag in words where its element and date are already plain: `Unavailable, soft:
+/// Would rather not`.
+pub fn flag_text(s: &Schedule, f: &method_schedule_core::model::RedFlag) -> String {
+    let firm = if f.hard { "hard" } else { "soft" };
+    let kind = type_label(s, f.kind);
+    match f.note.trim() {
+        "" => format!("{kind}, {firm}"),
+        note => format!("{kind}, {firm}: {note}"),
+    }
+}
+
 /// The red flag marks on board `b`: each strip that clashes, with what it clashes with,
 /// and how many clashes each sub-board has.
 #[derive(Debug, Default)]
