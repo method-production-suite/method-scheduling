@@ -1303,6 +1303,7 @@ differs from the one last saved, so undoing back to the saved state is clean.
 | `renumber_elements` | `category`, `start` | the view |
 | `delete_element` | `element`, `unlink` | the view |
 | `red_flags_view` | `sub_board` | `{board, board_name, sub_board, sub_board_name, count, clashes, undated, flags, truncated}`: a clash is `{date, weekday, element, name, category, category_name, flag, type_name, dates, note, hard, day, sheets: [{sheet, scene, strip}], events: [{index, name}], text}`, at most 1,000 |
+| `available_dates`, `preview_available`, `set_available` | `element`; `element`, `text`; `element`, `text` (decisions.md, entry 255) | `{element, name, text, none}`; `{add: [text], remove: [text]}`; the view |
 | `set_red_flag` | `element`, `flag` (`{id (null: new), red_flag_type, dates (range, not_before, not_after), from, to, note, hard}`) | the view |
 | `delete_red_flag` | `flag` | the view |
 | `add_red_flag_type`, `rename_red_flag_type` | `name`; `red_flag_type`, `name` | the view |

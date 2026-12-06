@@ -148,8 +148,8 @@ Method Schedule can suggest an order for your strips, worked out on your compute
 you can check. It gives a better answer the more it knows:
 
 1. **Hours.** Put each scene's Shoot time on its breakdown sheet.
-2. **Dates.** Set the start date and the days off, and add a red flag for each date
-   someone or something can't work.
+2. **Dates.** Set the start date and the days off, and say when people and things can't
+   work (Add Red Flag) or can (Available Dates), on the Elements tab.
 3. **Days.** On the Board tab, choose Break by shoot time and type how long a day is.
 4. **Order.** Plan > Auto-Schedule (Suggest Strip Order) shows the counts before and after.
    Apply moves the strips, and Undo takes it back. Pin Strips keeps a scene where it is, and
@@ -169,7 +169,9 @@ you can check. It gives a better answer the more it knows:
 
 A **red flag** says an element can't work on some dates (hard) or would rather not (soft):
 a range of dates, or every date before or after one. Add them on the element (Elements
-tab) or for several elements at once on the Red flags tab. A strip whose day breaks a flag
+tab) or for several elements at once on the Red flags tab. If it's easier to say when
+someone **can** work, choose Available Dates on the element and type those dates: every other
+date gets a red flag. A strip whose day breaks a flag
 is marked on the board, and the Red flags tab lists every clash with its scenes.
 
 A **conflict** is one element on the same date in two sub-boards of a board, or a travel

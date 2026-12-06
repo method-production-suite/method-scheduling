@@ -1044,6 +1044,9 @@ const elements = createElements($('elements'), {
   manageTypes: () => openRedFlagTypes(),
   setFlag: (element, flag) => command(invoke('set_red_flag', { element, flag }), () => elementsShown),
   deleteFlag: (flag) => command(invoke('delete_red_flag', { flag }), () => elementsShown),
+  available: (element) => invoke('available_dates', { element }),
+  previewAvailable: (element, text) => invoke('preview_available', { element, text }),
+  setAvailable: (element, text) => command(invoke('set_available', { element, text }), () => elementsShown),
 });
 
 // ---------------------------------------------------------------------------

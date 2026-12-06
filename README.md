@@ -166,7 +166,7 @@ docs/features.toml.
 - **Month and weeks views.** One month or every week of the schedule in one list, with strips, banners, pages and length on each day, switches for what each day shows, an actions menu on any date, and a filter by category and element.
 - **Events.** Travel, fittings, rehearsals, unavailable days, camera tests and post-production work over a date range, in one of ten colors, made from an element or a sheet and dragged on the calendar.
 - **Conflicts.** An element booked on one date in two sub-boards, or an event on a work day, is marked on the strips, the calendar, the day out of days and the elements table.
-- **Red flags.** Flag several elements on several dates at once, with standard types that match the event kinds, see every flag in one table and every place the schedule clashes with them.
+- **Red flags.** Say when someone can't work, or only when they can. Flag several elements on several dates at once, with standard types that match the event kinds, see every flag in one table and every place the schedule clashes with them.
 - **Prep and wrap dates.** Record each sub-board's prep start and wrap end for the budget.
 
 ### Reports and exports

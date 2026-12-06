@@ -256,9 +256,9 @@ ref = ["EVT-05", "EVT-06", "EVT-07", "D28", "D43"]
 [[feature]]
 group = "calendar"
 title = "Red flags"
-text = "Flag several elements on several dates at once, with standard types that match the event kinds, see every flag in one table and every place the schedule clashes with them."
+text = "Say when someone can't work, or only when they can. Flag several elements on several dates at once, with standard types that match the event kinds, see every flag in one table and every place the schedule clashes with them."
 status = "have"
-ref = ["RFL-01", "RFL-02", "RFL-03", "RFL-04", "RFL-05", "RFL-06", "D33", "D36", "D113", "D114"]
+ref = ["RFL-01", "RFL-02", "RFL-03", "RFL-04", "RFL-05", "RFL-06", "D33", "D36", "D113", "D114", "D255"]
 
 [[feature]]
 group = "calendar"

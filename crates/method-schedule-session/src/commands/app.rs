@@ -908,6 +908,35 @@ pub fn set_red_flag<W: Shell + ?Sized, D: DocLock + ?Sized>(
     })
 }
 
+/// The dates an element can work, worked out from its red flags (decision 255).
+pub fn available_dates<D: DocLock + ?Sized>(
+    state: &D,
+    element: u32,
+) -> CmdResult<redflags::AvailableDto> {
+    redflags::available_dates(state.lock().schedule(), element)
+}
+
+/// What setting them to `text` would do to its red flags.
+pub fn preview_available<D: DocLock + ?Sized>(
+    state: &D,
+    element: u32,
+    text: String,
+) -> CmdResult<redflags::AvailableChangeDto> {
+    redflags::preview_available(state.lock().schedule(), element, &text)
+}
+
+/// Sets them: red flags for every other date, as one undo step.
+pub fn set_available<W: Shell + ?Sized, D: DocLock + ?Sized>(
+    window: &W,
+    state: &D,
+    element: u32,
+    text: String,
+) -> CmdResult {
+    edit(&window, &state, |s| {
+        redflags::set_available(s, element, &text)
+    })
+}
+
 /// Deletes a red flag (the page has asked first).
 pub fn delete_red_flag<W: Shell + ?Sized, D: DocLock + ?Sized>(
     window: &W,

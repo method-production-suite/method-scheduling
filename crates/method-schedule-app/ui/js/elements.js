@@ -478,6 +478,64 @@ export function createElements(host, actions) {
   const addFlag = el('button', { class: 'btn', text: 'Add Red Flag…', attrs: { type: 'button', id: 'el-add-flag' } });
   const typesBtn = el('button', { class: 'btn', text: 'Red Flag Types…', attrs: { type: 'button' } });
   typesBtn.addEventListener('click', () => actions.manageTypes());
+  const availableBtn = el('button', { class: 'btn', text: 'Available Dates…', attrs: { type: 'button', id: 'el-available', title: 'Type the dates this element can work, and get red flags for the rest' } });
+  availableBtn.addEventListener('click', () => {
+    const e = elem();
+    if (e) editAvailable(e);
+  });
+
+  /** The dates an element can work, as text; the rest become red flags (decision 255). */
+  async function editAvailable(e) {
+    let now;
+    try {
+      now = await actions.available(e.id);
+    } catch (err) {
+      showError(err);
+      return;
+    }
+    const text = await customDialog((close) => {
+      const input = el('textarea', { class: 'pl-paste', attrs: { id: 'av-dates', rows: '6', spellcheck: 'false', 'data-autofocus': true, placeholder: '2027-05-03 to 2027-05-07\n2027-05-10\nfrom 2027-06-01' } });
+      input.value = now.text;
+      const out = el('div', { class: 'pl-body', attrs: { 'aria-live': 'polite' } });
+      const go = el('button', { class: 'btn btn-primary', text: 'Set Dates', attrs: { type: 'button' }, on: { click: () => close({ text: input.value }) } });
+      let asked = 0;
+      let timer = null;
+      const check = async () => {
+        const ask = (asked += 1);
+        try {
+          const d = await actions.previewAvailable(e.id, input.value);
+          if (ask !== asked) return;
+          const same = !d.add.length && !d.remove.length;
+          go.disabled = same;
+          const line = (word, v) => (v.length ? el('li', { text: `${word} ${v.length === 1 ? 'red flag' : 'red flags'}: ${v.join(', ')}` }) : null);
+          out.replaceChildren(
+            same ? el('p', { class: 'modal-message', text: now.none ? 'The red flags there now leave no date at all.' : input.value.trim() ? 'These are the dates set now.' : `${e.name} can work any date.` }) : el('ul', { class: 'pl-lines' }, line('Adds', d.add), line('Takes off', d.remove)),
+          );
+        } catch (err) {
+          if (ask !== asked) return;
+          go.disabled = true;
+          out.replaceChildren(el('p', { class: 'pl-head', text: String(err) }));
+        }
+      };
+      input.addEventListener('input', () => {
+        go.disabled = true;
+        clearTimeout(timer);
+        timer = setTimeout(check, 250);
+      });
+      check();
+      return el(
+        'div',
+        { class: 'modal pl-dialog', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'av-title' } },
+        el('h2', { class: 'modal-title', text: `Available Dates: ${e.name}`, attrs: { id: 'av-title' } }),
+        el('p', { class: 'modal-message', text: `Type the dates ${e.name} can work, one date or range a line. Every other date gets a red flag. Leave it empty if any date will do.` }),
+        el('label', { class: 'visually-hidden', text: 'Available dates', attrs: { for: 'av-dates' } }),
+        input,
+        out,
+        el('div', { class: 'modal-actions' }, el('button', { class: 'btn', text: 'Cancel', attrs: { type: 'button' }, on: { click: () => close(null) } }), go),
+      );
+    });
+    if (text) attempt(() => actions.setAvailable(e.id, text.text));
+  }
 
   function editFlag(e, f) {
     return flagDialog({
@@ -545,7 +603,7 @@ export function createElements(host, actions) {
     el('div', { class: 'el-row' }, el('span', { class: 'el-label', text: 'Links to' }), ed.links, ed.linkedBy, el('span', { class: 'bd-spacer' }), ed.editLinks),
     el('div', { class: 'el-row' }, el('span', { class: 'el-label', text: 'Images' }), ed.images, el('span', { class: 'bd-spacer' }), ed.addImage),
     el('div', { class: 'el-row' }, el('label', { class: 'el-label', attrs: { for: 'el-move-to' }, text: 'Move to' }), ed.moveTo, ed.move, el('span', { class: 'bd-spacer' }), ed.newEvent, ed.del),
-    el('div', { class: 'el-row rf-head' }, el('h3', { text: 'Red flags' }), el('span', { class: 'bd-spacer' }), addFlag, typesBtn),
+    el('div', { class: 'el-row rf-head' }, el('h3', { text: 'Red flags' }), el('span', { class: 'bd-spacer' }), addFlag, availableBtn, typesBtn),
     flagList,
     el('div', { class: 'el-row rf-head' }, el('h3', { attrs: { id: 'el-days-title' }, text: 'Days and dates' })),
     ed.daysNote,
