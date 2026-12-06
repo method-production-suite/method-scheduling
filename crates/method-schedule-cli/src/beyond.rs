@@ -958,12 +958,22 @@ fn import_breakdown_cmd(args: &[String]) -> Result<String, String> {
                 no.join("\n")
             )
         })?;
-    let mut out = format!(
-        "{} scenes would gain {} elements; {} rows are there already.\n",
-        new.gains.len(),
-        new.tags,
-        new.already
-    );
+    let mut out = if new.tags == 0 && !new.gains.is_empty() {
+        format!(
+            "No new elements; how many there are would change in {} scenes.\n",
+            new.gains.len()
+        )
+    } else {
+        format!(
+            "{} scenes would gain {} elements; {} rows are there already.\n",
+            new.gains.len(),
+            new.tags,
+            new.already
+        )
+    };
+    for w in &new.warnings {
+        out.push_str(&format!("{w}\n"));
+    }
     for c in &new.new_categories {
         out.push_str(&format!("New category: {c}\n"));
     }

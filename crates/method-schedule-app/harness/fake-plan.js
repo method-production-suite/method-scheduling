@@ -664,10 +664,11 @@ export function planFakes(ctx) {
             already: 2,
             new_categories: ['Drones'],
             new_elements: [{ category: 'Hand props', names: ['HAND RADIO', 'LANTERN'] }, { category: 'Drones', names: ['SURVEY DRONE'] }],
+            warnings: [],
             close: ['HAND RADIO (Hand props) is close to RADIO (Hand props)'],
             gains: [{ scene: '1', lines: ['Hand props: HAND RADIO, LANTERN x2', 'Background: DOCK WORKERS x12'] }, { scene: '2', lines: ['Hand props: LANTERN', 'Drones: SURVEY DRONE'] }],
           }
-        : { refused: ["There's no table with Scene ID, Category and Element columns in that."], tags: 0, already: 0, new_categories: [], new_elements: [], close: [], gains: [] },
+        : { refused: ["There's no table with Scene ID, Category and Element columns in that."], tags: 0, already: 0, new_categories: [], new_elements: [], warnings: [], close: [], gains: [] },
     import_breakdown: () => planEdit(() => {}, 'Added elements to scenes, 5 in all. Undo takes it back.'),
     import_order: () => planEdit(() => {}, 'Put 4 scenes in the imported order. Undo puts them back.'),
     export_call_sheet: ({ day, format }) => ({ done: true, file: `Harbor Light - Call Sheet Day ${day}.${format}` }),

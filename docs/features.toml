@@ -453,7 +453,7 @@ ref = ["D254"]
 [[feature]]
 group = "beyond"
 title = "Bring your own breakdown"
-text = "Export your scenes for an AI tool or a colleague with the script to break down, then paste the answer back. You see every element each scene would gain before anything is added, and nothing already there is changed."
+text = "Export your scenes for an AI tool or a colleague with the script to break down, then paste the answer back. You see every element each scene would gain before anything is added, and nothing already there is taken off or renamed."
 status = "have"
 ref = ["D257"]
 
