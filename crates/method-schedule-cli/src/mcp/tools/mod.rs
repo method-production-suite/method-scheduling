@@ -552,6 +552,32 @@ pub fn location_json(l: &Location) -> Value {
     v
 }
 
+/// A script file's scenes by its extension: an `.fdx` file (its production tags when
+/// `tags`), Storyteller's `.mscenes` (its breakdown tags come with it, used only with `tags`;
+/// decision 253), else Fountain at `lines` a page. Tags from a Fountain file are refused.
+pub fn read_script(
+    path: &std::path::Path,
+    text: &str,
+    tags: bool,
+    lines: u32,
+) -> Result<method_schedule_core::fountain::ImportedScript, String> {
+    let ext = |x: &str| path.extension().is_some_and(|e| e.eq_ignore_ascii_case(x));
+    if ext(method_schedule_format::mscenes::EXTENSION) {
+        method_schedule_format::mscenes::parse(text)
+    } else if ext("fdx") {
+        let r = if tags {
+            method_schedule_core::fdx::parse_with_tags(text)
+        } else {
+            method_schedule_core::fdx::parse(text)
+        };
+        r.map_err(|e| e.to_string())
+    } else if tags {
+        Err("production tags come only from .fdx and .mscenes files".to_string())
+    } else {
+        Ok(method_schedule_core::fountain::parse_with(text, lines))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -579,31 +605,5 @@ mod tests {
     fn quotes_are_cut_and_flattened() {
         assert_eq!(quoted("a\nb"), "\"a b\"");
         assert!(quoted(&"x".repeat(100)).ends_with("...\""));
-    }
-}
-
-/// A script file's scenes by its extension: an `.fdx` file (its production tags when
-/// `tags`), Storyteller's `.mscenes` (its breakdown tags come with it, used only with `tags`;
-/// decision 253), else Fountain at `lines` a page. Tags from a Fountain file are refused.
-pub fn read_script(
-    path: &std::path::Path,
-    text: &str,
-    tags: bool,
-    lines: u32,
-) -> Result<method_schedule_core::fountain::ImportedScript, String> {
-    let ext = |x: &str| path.extension().is_some_and(|e| e.eq_ignore_ascii_case(x));
-    if ext(method_schedule_format::mscenes::EXTENSION) {
-        method_schedule_format::mscenes::parse(text)
-    } else if ext("fdx") {
-        let r = if tags {
-            method_schedule_core::fdx::parse_with_tags(text)
-        } else {
-            method_schedule_core::fdx::parse(text)
-        };
-        r.map_err(|e| e.to_string())
-    } else if tags {
-        Err("production tags come only from .fdx and .mscenes files".to_string())
-    } else {
-        Ok(method_schedule_core::fountain::parse_with(text, lines))
     }
 }
