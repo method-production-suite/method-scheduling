@@ -145,6 +145,8 @@ export const SHORTCUTS = [
   { id: 'plan.unpin', label: 'Let the selected scenes move when suggesting an order', scope: 'menu' },
   { id: 'plan.export_order', label: 'Export the scenes for an AI tool, a spreadsheet or a person to put in order', scope: 'menu' },
   { id: 'plan.import_order', label: 'Import a strip order, shown before it is applied', scope: 'menu' },
+  { id: 'plan.export_breakdown', label: 'Export the scenes for an AI tool or a person to break down, with the script', scope: 'menu' },
+  { id: 'plan.import_breakdown', label: 'Import a breakdown, shown before anything is added', scope: 'menu' },
   { id: 'plan.suggest', label: "Auto-schedule: suggest an order for the selection's sub-board, with before and after counts", scope: 'menu' },
 
   // The board (click, Shift-click and Command-click or Ctrl-click select; drag to move)

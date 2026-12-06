@@ -591,7 +591,56 @@ pub async fn export_order<R: Runtime>(
     )
 }
 
-/// Import Strip Order's file: the Open dialog, then its text. Null when cancelled.
+/// Export for a Breakdown Tool (decision 257): the Save dialog, then the file. `format`:
+/// `xlsx` or `txt`.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn export_breakdown<R: Runtime>(
+    window: WebviewWindow<R>,
+    state: Doc,
+    format: String,
+) -> CmdResult<ExportOutcome> {
+    let (d, dir, open) = {
+        let s = state.lock();
+        let d = method_schedule_session::commands::files::breakdown_download(&s, &format)?;
+        let (dir, _, open) = crate::export::place(&s);
+        (d, dir, open)
+    };
+    let (what, ext) = if format == "xlsx" {
+        ("Spreadsheet", "xlsx")
+    } else {
+        ("Text file", "txt")
+    };
+    crate::export::save_dialog(
+        &window,
+        "Export for a breakdown tool",
+        what,
+        ext,
+        d.name,
+        dir,
+        open.as_deref(),
+        &d.bytes,
+    )
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub fn preview_breakdown(state: Doc, text: String) -> CmdResult<AdditionsDto> {
+    method_schedule_session::commands::plan::preview_breakdown(&*state, text)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub fn import_breakdown<R: Runtime>(
+    window: WebviewWindow<R>,
+    state: Doc,
+    text: String,
+) -> CmdResult {
+    method_schedule_session::commands::plan::import_breakdown(
+        &crate::app::Win(&window),
+        &*state,
+        text,
+    )
+}
+
+/// Import Strip Order's or Import Breakdown's file: the Open dialog, then its text. Null when cancelled.
 #[tauri::command]
 pub async fn pick_order<R: Runtime>(
     window: WebviewWindow<R>,
@@ -599,8 +648,8 @@ pub async fn pick_order<R: Runtime>(
     let Some(path) = window
         .dialog()
         .file()
-        .set_title("Import strip order")
-        .add_filter("Strip order (CSV or text)", &["csv", "txt", "tsv", "md"])
+        .set_title("Choose the answer")
+        .add_filter("CSV or text", &["csv", "txt", "tsv", "md"])
         .set_parent(&window)
         .blocking_pick_file()
         .and_then(|f| f.into_path().ok())

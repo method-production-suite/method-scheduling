@@ -655,6 +655,20 @@ export function planFakes(ctx) {
         rows: ok ? [{ label: 'Shoot days', before: 3, after: 2 }, { label: 'Cast work days', before: 6, after: 5 }, { label: 'Red flag clashes', before: 0, after: 1 }, { label: 'Cost', before: 35, after: 41 }] : [],
       };
     },
+    export_breakdown: ({ format }) => ({ done: true, file: `Harbor Light - Scenes to Break Down.${format}` }),
+    preview_breakdown: ({ text }) =>
+      /scene id/i.test(text)
+        ? {
+            refused: [],
+            tags: 5,
+            already: 2,
+            new_categories: ['Drones'],
+            new_elements: [{ category: 'Hand props', names: ['HAND RADIO', 'LANTERN'] }, { category: 'Drones', names: ['SURVEY DRONE'] }],
+            close: ['HAND RADIO (Hand props) is close to RADIO (Hand props)'],
+            gains: [{ scene: '1', lines: ['Hand props: HAND RADIO, LANTERN x2', 'Background: DOCK WORKERS x12'] }, { scene: '2', lines: ['Hand props: LANTERN', 'Drones: SURVEY DRONE'] }],
+          }
+        : { refused: ["There's no table with Scene ID, Category and Element columns in that."], tags: 0, already: 0, new_categories: [], new_elements: [], close: [], gains: [] },
+    import_breakdown: () => planEdit(() => {}, 'Added elements to scenes, 5 in all. Undo takes it back.'),
     import_order: () => planEdit(() => {}, 'Put 4 scenes in the imported order. Undo puts them back.'),
     export_call_sheet: ({ day, format }) => ({ done: true, file: `Harbor Light - Call Sheet Day ${day}.${format}` }),
     // Print Call Sheet's data, in the JSON export's shape (docs/CALLSHEET.md). Invented and

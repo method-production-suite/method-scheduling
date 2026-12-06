@@ -1370,6 +1370,8 @@ differs from the one last saved, so undoing back to the saved state is clean.
 | `pin_strips` | `strips`, `pinned` | the view, with a notice |
 | `export_order` | `sub_board`, `format` (`xlsx` or `txt`), `boneyard` | shows the Save dialog: the scenes for a tool or person to put in order (decisions.md, entry 254); `{done, file}` |
 | `pick_order` | shows the Open dialog (`.csv`, `.txt`, `.tsv`, `.md`) | `{name, text}`, or null when cancelled |
+| `export_breakdown` | `format` (`xlsx` or `txt`) | shows the Save dialog: the scenes for a tool or person to break down (decisions.md, entry 257); `{done, file}` |
+| `preview_breakdown`, `import_breakdown` | `text` (the answer; `pick_order` reads a file) | `{refused: [line], tags, already, new_categories: [name], new_elements: [{category, names}], close: [line], gains: [{scene, lines}]}`; the view (the same checks again, one undo step) |
 | `preview_order`, `import_order` | `sub_board`, `text` (the answer) | `{sub_board, sub_board_name, refused: [line], scenes, days, moved, from_boneyard, rows: [{label, before, after}], warnings: [line]}`; the view (the same checks again, one undo step) |
 | `suggest_order`, `apply_suggested_order` | `sub_board`; `sub_board`, `order` (as previewed) | `{sub_board, sub_board_name, order, moved, pinned, groups, rows: [{label, before, after}], rule, tried: [{rule, cost}]}` (the cheapest of three orders, or the board's own when none costs less; decisions.md, entry 234); the view (refused when the board changed since) |
 | `export_call_sheet`, `shoot_day_count` | `sub_board`, `day`, `format` (`json`, `csv`); shows the Save dialog; `sub_board` | `{done, file}`; the number of shoot days |

@@ -1,6 +1,7 @@
 //! The scheduling engine. Zero dependencies, integers only: page lengths in eighths,
 //! durations in whole minutes, dates as ISO `YYYY-MM-DD` (decisions.md, entry 3).
 
+pub mod breakdown;
 pub mod callsheet;
 pub mod conflicts;
 pub mod date;

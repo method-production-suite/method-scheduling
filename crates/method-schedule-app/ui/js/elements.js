@@ -500,8 +500,15 @@ export function createElements(host, actions) {
       const go = el('button', { class: 'btn btn-primary', text: 'Set Dates', attrs: { type: 'button' }, on: { click: () => close({ text: input.value }) } });
       let asked = 0;
       let timer = null;
+      let touched = false;
       const check = async () => {
         const ask = (asked += 1);
+        // No dates to show, and empty means any date: say so, and wait for a change.
+        if (now.none && !touched) {
+          go.disabled = true;
+          out.replaceChildren(el('p', { class: 'modal-message', text: `The red flags there now leave no date at all. Type the dates ${e.name} can work, or delete the red flags to allow any date.` }));
+          return;
+        }
         try {
           const d = await actions.previewAvailable(e.id, input.value);
           if (ask !== asked) return;
@@ -509,7 +516,7 @@ export function createElements(host, actions) {
           go.disabled = same;
           const line = (word, v) => (v.length ? el('li', { text: `${word} ${v.length === 1 ? 'red flag' : 'red flags'}: ${v.join(', ')}` }) : null);
           out.replaceChildren(
-            same ? el('p', { class: 'modal-message', text: now.none ? 'The red flags there now leave no date at all.' : input.value.trim() ? 'These are the dates set now.' : `${e.name} can work any date.` }) : el('ul', { class: 'pl-lines' }, line('Adds', d.add), line('Takes off', d.remove)),
+            same ? el('p', { class: 'modal-message', text: input.value.trim() ? 'These are the dates set now.' : `${e.name} can work any date.` }) : el('ul', { class: 'pl-lines' }, line('Adds', d.add), line('Takes off', d.remove)),
           );
         } catch (err) {
           if (ask !== asked) return;
@@ -518,6 +525,9 @@ export function createElements(host, actions) {
         }
       };
       input.addEventListener('input', () => {
+        // Whatever is on its way is about the text as it was.
+        asked += 1;
+        touched = true;
         go.disabled = true;
         clearTimeout(timer);
         timer = setTimeout(check, 250);

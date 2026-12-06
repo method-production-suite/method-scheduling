@@ -165,6 +165,14 @@ you can check. It gives a better answer the more it knows:
    change first. Every scene has to be there once, or the app says what is missing and
    changes nothing. Undo takes it back.
 
+### A breakdown the same way
+
+1. Plan > Export for a Breakdown Tool makes a list of your scenes and categories. Send your
+   script with it: Method Schedule doesn't keep the script's text.
+2. Plan > Import Breakdown: paste the answer, or choose its file. You see every element each
+   scene would gain, and any new name that's close to one you have (Radio and Hand radio), so
+   you can fix it first. It only adds, and Undo takes it all back at once.
+
 ## Red flags and conflicts
 
 A **red flag** says an element can't work on some dates (hard) or would rather not (soft):

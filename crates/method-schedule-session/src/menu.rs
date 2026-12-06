@@ -284,6 +284,12 @@ pub const PLAN: &[Entry] = &[
     ),
     plain("plan.export_order", "Export for a Scheduling Tool\u{2026}"),
     plain("plan.import_order", "Import Strip Order\u{2026}"),
+    SEP,
+    plain(
+        "plan.export_breakdown",
+        "Export for a Breakdown Tool\u{2026}",
+    ),
+    plain("plan.import_breakdown", "Import Breakdown\u{2026}"),
 ];
 
 /// One menu as a browser host draws it.

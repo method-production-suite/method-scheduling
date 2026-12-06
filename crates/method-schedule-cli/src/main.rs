@@ -3348,6 +3348,7 @@ mod tests {
             vec!["pin", &f, &strip],
             vec!["suggest", &f, "--apply"],
             vec!["export-order", &f, "--boneyard"],
+            vec!["export-breakdown", &f],
             vec!["merge-sheets", &f, &sheet, &other],
         ];
         let mut ran = BTreeSet::new();
@@ -3361,7 +3362,7 @@ mod tests {
         // folder of its own); each has its own test.
         let m = merge_cmd(&args(&["merge", &copy, &copy, &copy])).unwrap();
         assert!(!m.conflicts);
-        // rename-draft needs a merged draft, and import-order an answer: beyond.rs's own tests
+        // rename-draft needs a merged draft, and the imports an answer: beyond.rs's own tests
         // have them.
         for name in [
             "mcp",
@@ -3370,6 +3371,7 @@ mod tests {
             "git-setup",
             "rename-draft",
             "import-order",
+            "import-breakdown",
         ] {
             ran.insert(name.to_string());
         }

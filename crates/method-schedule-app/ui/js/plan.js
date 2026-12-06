@@ -742,46 +742,41 @@ export function planCommands(ctx) {
     }
   }
 
-  /** An order back: a file or pasted text, what it would do, then Apply as one undo step. */
-  async function importOrder() {
-    const sub = ctx.sub();
-    let dto = null;
-    const text = await customDialog((close, later) => {
-      const paste = el('textarea', { class: 'pl-paste', attrs: { id: nextId('pl-op'), rows: '7', spellcheck: 'false', placeholder: 'Strip ID,Day\nS118,1\nS94,1\nS102,2' } });
+  /**
+   * An answer back: a file or pasted text, checked as it changes. `preview(text)` asks,
+   * `show(dto)` gives what to show, and `ready(dto)` says whether there is anything to do.
+   * Resolves to the text, or null.
+   */
+  function answerDialog({ title, cls, message, placeholder, apply, refused, preview, show, ready }) {
+    return customDialog((close, later) => {
+      const paste = el('textarea', { class: 'pl-paste', attrs: { id: nextId('pl-op'), rows: '7', spellcheck: 'false', placeholder } });
       const out = el('div', { class: 'pl-body', attrs: { 'aria-live': 'polite' } });
-      const go = el('button', { class: 'btn btn-primary', text: 'Apply Order', attrs: { type: 'button', disabled: true }, on: { click: () => close(paste.value) } });
+      const go = el('button', { class: 'btn btn-primary', text: apply, attrs: { type: 'button', disabled: true }, on: { click: () => close(paste.value) } });
       let asked = 0;
       let timer = null;
       const check = async () => {
         const ask = (asked += 1);
         go.disabled = true;
-        dto = null;
         if (!paste.value.trim()) return out.replaceChildren();
+        let dto;
         try {
-          const d = await invoke('preview_order', { sub_board: sub, text: paste.value });
-          if (ask !== asked) return undefined;
-          dto = d;
+          dto = await preview(paste.value);
         } catch (e) {
           if (ask === asked) out.replaceChildren(el('p', { class: 'pl-head', text: String(e) }));
           return undefined;
         }
+        if (ask !== asked) return undefined;
         if (dto.refused.length) {
-          out.replaceChildren(el('p', { class: 'pl-head', text: 'This order can\u2019t be used, so nothing was changed.' }), el('ul', { class: 'pl-lines' }, ...dto.refused.map((l) => el('li', { text: l }))));
+          out.replaceChildren(el('p', { class: 'pl-head', text: refused }), lines(dto.refused));
           return undefined;
         }
-        const yard = dto.from_boneyard ? `, ${dto.from_boneyard} from the Boneyard` : '';
-        out.replaceChildren(
-          el('p', { class: 'pl-head', text: `${dto.scenes} scenes over ${dto.days === 1 ? '1 day' : `${dto.days} days`}: ${dto.moved} would change day${yard}.` }),
-          ...(dto.warnings.length ? [el('ul', { class: 'pl-lines' }, ...dto.warnings.map((l) => el('li', { text: l })))] : []),
-          table(
-            ['', 'Now', 'Imported'],
-            dto.rows.map((r) => el('tr', { class: r.after < r.before ? 'pl-better' : r.after > r.before ? 'pl-warn' : '' }, el('td', { text: r.label }), el('td', { class: 'n', text: String(r.before) }), el('td', { class: 'n', text: String(r.after) }))),
-          ),
-        );
-        go.disabled = false;
+        out.replaceChildren(...show(dto));
+        go.disabled = !ready(dto);
         return undefined;
       };
       paste.addEventListener('input', () => {
+        // Whatever is on its way is about the text as it was.
+        asked += 1;
         go.disabled = true;
         clearTimeout(timer);
         timer = setTimeout(() => later(check), 250);
@@ -790,6 +785,7 @@ export function planCommands(ctx) {
         try {
           const f = await invoke('pick_order');
           if (!f) return;
+          clearTimeout(timer);
           paste.value = f.text;
           later(check);
         } catch (e) {
@@ -797,16 +793,92 @@ export function planCommands(ctx) {
         }
       };
       return box(
-        'Import Strip Order',
-        'pl-oim',
-        el('p', { class: 'modal-message', text: 'Paste the answer here, or choose its file (CSV or text). Only the order and the days are read, and every scene must be there once. Nothing changes until Apply; Undo takes it back.' }),
+        title,
+        cls,
+        el('p', { class: 'modal-message', text: message }),
         el('label', { class: 'visually-hidden', text: 'The answer', attrs: { for: paste.id } }),
         paste,
         out,
         el('div', { class: 'modal-actions' }, button('Choose File\u2026', choose), button('Cancel', () => close(null)), go),
       );
     });
+  }
+
+  const lines = (v) => el('ul', { class: 'pl-lines' }, ...v.map((l) => el('li', { text: l })));
+
+  /** An order back, then Apply as one undo step. */
+  async function importOrder() {
+    const sub = ctx.sub();
+    const text = await answerDialog({
+      title: 'Import Strip Order',
+      cls: 'pl-oim',
+      message: 'Paste the answer here, or choose its file (CSV or text). Only the order and the days are read, and every scene must be there once. Nothing changes until Apply; Undo takes it back.',
+      placeholder: 'Strip ID,Day\nS118,1\nS94,1\nS102,2',
+      apply: 'Apply Order',
+      refused: 'This order can\u2019t be used, so nothing was changed.',
+      preview: (t) => invoke('preview_order', { sub_board: sub, text: t }),
+      ready: () => true,
+      show: (dto) => [
+        el('p', { class: 'pl-head', text: `${dto.scenes} scenes over ${dto.days === 1 ? '1 day' : `${dto.days} days`}: ${dto.moved} would change day${dto.from_boneyard ? `, ${dto.from_boneyard} from the Boneyard` : ''}.` }),
+        ...(dto.warnings.length ? [lines(dto.warnings)] : []),
+        table(
+          ['', 'Now', 'Imported'],
+          dto.rows.map((r) => el('tr', { class: r.after < r.before ? 'pl-better' : r.after > r.before ? 'pl-warn' : '' }, el('td', { text: r.label }), el('td', { class: 'n', text: String(r.before) }), el('td', { class: 'n', text: String(r.after) }))),
+        ),
+      ],
+    });
     if (text) ctx.apply(invoke('import_order', { sub_board: sub, text }));
+  }
+
+  /** The scenes as a list for a tool or a person with the script to break down (decision 257). */
+  async function exportBreakdown() {
+    const format = await customDialog((close) => {
+      const pick = el('select', { attrs: { id: nextId('pl-bf') } }, el('option', { text: 'Plain text, to attach or paste (.txt)', attrs: { value: 'txt' } }), el('option', { text: 'Spreadsheet (.xlsx)', attrs: { value: 'xlsx' } }));
+      return box(
+        'Export for a Breakdown Tool',
+        'pl-bex',
+        el('p', { class: 'modal-message', text: 'Makes a list of your scenes for an AI tool or another person to break down: props, wardrobe, vehicles and so on. It says what to send back; Plan > Import Breakdown reads the answer.' }),
+        el('p', { class: 'modal-message', text: 'Send your script with it. The list has your scene numbers, sets, locations and the elements already on each scene. It leaves out the script, synopses, notes and contact details. Method Schedule sends it nowhere: whoever you give it to can read it.' }),
+        field('Make a', pick),
+        el('div', { class: 'modal-actions' }, button('Cancel', () => close(null)), el('button', { class: 'btn btn-primary', text: 'Export\u2026', attrs: { type: 'button', 'data-autofocus': true }, on: { click: () => close(pick.value) } })),
+      );
+    });
+    if (!format) return;
+    try {
+      const r = await invoke('export_breakdown', { format });
+      if (r && r.done) ctx.say(`Wrote ${r.file}.`);
+    } catch (e) {
+      ctx.say(e, true);
+    }
+  }
+
+  /** A breakdown back: everything it would add, then Add as one undo step. */
+  async function importBreakdown() {
+    const text = await answerDialog({
+      title: 'Import Breakdown',
+      cls: 'pl-bim',
+      message: 'Paste the answer here, or choose its file (CSV or text). It only adds elements to scenes: nothing is taken off, renamed or merged. Nothing changes until Add; Undo takes it back.',
+      placeholder: 'Scene ID,Category,Element,Quantity\nC118,Hand props,Lantern,\nC118,Background,Villagers,12',
+      apply: 'Add to Breakdown',
+      refused: 'This breakdown can\u2019t be used, so nothing was changed.',
+      preview: (t) => invoke('preview_breakdown', { text: t }),
+      ready: (dto) => dto.gains.length > 0,
+      show: (dto) => {
+        const part = (head, v) => (v.length ? [el('p', { class: 'pl-head', text: head }), lines(v)] : []);
+        const already = dto.already ? ` ${dto.already === 1 ? '1 row is' : `${dto.already} rows are`} there already.` : '';
+        const fresh = dto.new_elements.reduce((n, c) => n + c.names.length, 0);
+        const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+        if (!dto.gains.length) return [el('p', { class: 'pl-head', text: 'Everything in it is there already, so there\u2019s nothing to add.' })];
+        return [
+          el('p', { class: 'pl-head', text: `${plural(dto.gains.length, 'scene')} would gain ${plural(dto.tags, 'element')}, with ${fresh ? plural(fresh, 'new element name') : 'no new element names'}.${already}` }),
+          ...part('New categories', dto.new_categories),
+          ...part('Close to another name. They\u2019re kept apart: check they\u2019re different things', dto.close),
+          ...part('New elements', dto.new_elements.map((c) => `${c.category}: ${c.names.join(', ')}`)),
+          ...part('By scene', dto.gains.map((g) => `${g.scene}. ${g.lines.join('; ')}`)),
+        ];
+      },
+    });
+    if (text) ctx.apply(invoke('import_breakdown', { text }));
   }
 
   /** What each count costs when comparing orders (entry 246), kept with the schedule. */
@@ -956,5 +1028,7 @@ export function planCommands(ctx) {
     'plan.suggest': () => suggestOrder(),
     'plan.export_order': () => exportOrder(),
     'plan.import_order': () => importOrder(),
+    'plan.export_breakdown': () => exportBreakdown(),
+    'plan.import_breakdown': () => importBreakdown(),
   };
 }
