@@ -15,11 +15,10 @@ Kept current by each roadmap PR (MOrg's loop, 2026-10-18). A weekly digest reads
 section. Everything else on this page goes ahead without waiting.
 
 **Go-aheads**
-- **For the next release's notes** (decision 251, the owner's yes): a schedule saved by the
-  new release carries an id and won't open in 0.9.0 or earlier, so say: "Schedules saved with
-  this version don't open in earlier versions. If you share schedules, everyone needs this
-  version first." No release before 2026-12-16 (the pin-project-lite age-out).
-- None open. v0.9.0 was published on 2026-11-21 (tag on 6f75c11, rehearsal run 44842629121):
+- **0.10.0**: prepared, its notes leading with the sharing warning (decision 251). No tag or
+  rehearsal before 2026-12-16 08:29 PST (the pin-project-lite age-out); then the rehearsal on
+  main, and the owner's yes. The rehearsal is the first run of the strict crate-age step.
+- v0.9.0 was published on 2026-11-21 (tag on 6f75c11, rehearsal run 44842629121):
   the security fixes since 0.8.0, explaining one day of the day out of days, the drop gap
   box and Find in the Boneyard.
 

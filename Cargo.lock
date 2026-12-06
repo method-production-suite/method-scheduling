@@ -1816,7 +1816,7 @@ dependencies = [
 
 [[package]]
 name = "method-schedule-app"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "method-schedule-core",
  "method-schedule-format",
@@ -1834,7 +1834,7 @@ dependencies = [
 
 [[package]]
 name = "method-schedule-cli"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "method-schedule-core",
  "method-schedule-format",
@@ -1843,11 +1843,11 @@ dependencies = [
 
 [[package]]
 name = "method-schedule-core"
-version = "0.9.0"
+version = "0.10.0"
 
 [[package]]
 name = "method-schedule-format"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "chrono",
  "method-csv",
@@ -1859,7 +1859,7 @@ dependencies = [
 
 [[package]]
 name = "method-schedule-session"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "method-schedule-core",
  "method-schedule-format",
@@ -1869,7 +1869,7 @@ dependencies = [
 
 [[package]]
 name = "method-schedule-web"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "js-sys",
  "method-schedule-session",
@@ -4800,7 +4800,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "method-schedule-session",
 ]
