@@ -445,6 +445,8 @@ const BOARD_COMMANDS: &[&str] = &[
     "rest",
     "lock",
     "suggest",
+    "export-order",
+    "import-order",
 ];
 
 thread_local! {
@@ -3345,6 +3347,7 @@ mod tests {
             vec!["order-weights", &f, "9,3,1,20,5"],
             vec!["pin", &f, &strip],
             vec!["suggest", &f, "--apply"],
+            vec!["export-order", &f, "--boneyard"],
             vec!["merge-sheets", &f, &sheet, &other],
         ];
         let mut ran = BTreeSet::new();
@@ -3358,8 +3361,16 @@ mod tests {
         // folder of its own); each has its own test.
         let m = merge_cmd(&args(&["merge", &copy, &copy, &copy])).unwrap();
         assert!(!m.conflicts);
-        // rename-draft needs a merged draft: beyond.rs's own test has one.
-        for name in ["mcp", "merge", "merge-driver", "git-setup", "rename-draft"] {
+        // rename-draft needs a merged draft, and import-order an answer: beyond.rs's own tests
+        // have them.
+        for name in [
+            "mcp",
+            "merge",
+            "merge-driver",
+            "git-setup",
+            "rename-draft",
+            "import-order",
+        ] {
             ran.insert(name.to_string());
         }
         let help = run_str(&["help"]).unwrap();

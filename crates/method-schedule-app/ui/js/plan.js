@@ -14,6 +14,8 @@
 // - Schedule Locks: lock, see each actor's drift, delete.
 // - Pin Strips, Unpin Strips: the selected scenes stay put in a suggested order.
 // - Suggest Strip Order: before and after counts, Apply as one undo step.
+// - Export for a Scheduling Tool, Import Strip Order: the scenes out as a list, an order back
+//   as a file or pasted text, previewed and applied the same way (decision 254).
 // - Export Call Sheet Data: a day, JSON or CSV, a Save dialog in Rust.
 //
 // Rust reads every typed value. Schedule text goes in through textContent only; no
@@ -96,7 +98,7 @@ export function planCommands(ctx) {
         'Import Script Revision',
         'pl-rev',
         el('p', { class: 'modal-message', text: 'Scenes are matched by number, then by heading, and keep their tags and places. New scenes go to the Boneyard; scenes the draft no longer has are marked omitted, not deleted. You see what changes before anything does.' }),
-        el('label', { class: 'pl-check' }, check, ' Also read production tags (.fdx files only)'),
+        el('label', { class: 'pl-check' }, check, ' Also read production tags (.fdx and .mscenes files)'),
         el('div', { class: 'modal-actions' }, button('Cancel', () => close(null)), el('button', { class: 'btn btn-primary', text: 'Choose Script', attrs: { type: 'button', 'data-autofocus': true }, on: { click: () => close(check.checked) } })),
       );
     });
@@ -715,6 +717,98 @@ export function planCommands(ctx) {
     if (go) ctx.apply(invoke('apply_suggested_order', { sub_board: sub, order: dto.order }));
   }
 
+  /** The scenes as a list for any tool or person to put in order (decision 254). */
+  async function exportOrder() {
+    const sub = ctx.sub();
+    const choice = await customDialog((close) => {
+      const yard = el('input', { attrs: { type: 'checkbox', checked: !ctx.hasScenes(sub) } });
+      const format = el('select', { attrs: { id: nextId('pl-of') } }, el('option', { text: 'Spreadsheet (.xlsx)', attrs: { value: 'xlsx' } }), el('option', { text: 'Plain text, to attach or paste (.txt)', attrs: { value: 'txt' } }));
+      return box(
+        'Export for a Scheduling Tool',
+        'pl-oex',
+        el('p', { class: 'modal-message', text: 'Makes a list of your scenes for an AI tool, a spreadsheet or another person to put in order. It says what to send back; Plan > Import Strip Order reads the answer.' }),
+        el('p', { class: 'modal-message', text: 'The list has your scene numbers, sets, locations, cast and other elements, and the dates they can\u2019t work. It leaves out synopses, notes and contact details. Method Schedule sends it nowhere: whoever you give it to can read it.' }),
+        field('Make a', format),
+        el('label', { class: 'pl-check' }, yard, ' Include the scenes in the Boneyard'),
+        el('div', { class: 'modal-actions' }, button('Cancel', () => close(null)), el('button', { class: 'btn btn-primary', text: 'Export\u2026', attrs: { type: 'button', 'data-autofocus': true }, on: { click: () => close({ format: format.value, boneyard: yard.checked }) } })),
+      );
+    });
+    if (!choice) return;
+    try {
+      const r = await invoke('export_order', { sub_board: sub, ...choice });
+      if (r && r.done) ctx.say(`Wrote ${r.file}.`);
+    } catch (e) {
+      ctx.say(e, true);
+    }
+  }
+
+  /** An order back: a file or pasted text, what it would do, then Apply as one undo step. */
+  async function importOrder() {
+    const sub = ctx.sub();
+    let dto = null;
+    const text = await customDialog((close, later) => {
+      const paste = el('textarea', { class: 'pl-paste', attrs: { id: nextId('pl-op'), rows: '7', spellcheck: 'false', placeholder: 'Strip ID,Day\nS118,1\nS94,1\nS102,2' } });
+      const out = el('div', { class: 'pl-body', attrs: { 'aria-live': 'polite' } });
+      const go = el('button', { class: 'btn btn-primary', text: 'Apply Order', attrs: { type: 'button', disabled: true }, on: { click: () => close(paste.value) } });
+      let asked = 0;
+      let timer = null;
+      const check = async () => {
+        const ask = (asked += 1);
+        go.disabled = true;
+        dto = null;
+        if (!paste.value.trim()) return out.replaceChildren();
+        try {
+          const d = await invoke('preview_order', { sub_board: sub, text: paste.value });
+          if (ask !== asked) return undefined;
+          dto = d;
+        } catch (e) {
+          if (ask === asked) out.replaceChildren(el('p', { class: 'pl-head', text: String(e) }));
+          return undefined;
+        }
+        if (dto.refused.length) {
+          out.replaceChildren(el('p', { class: 'pl-head', text: 'This order can\u2019t be used, so nothing was changed.' }), el('ul', { class: 'pl-lines' }, ...dto.refused.map((l) => el('li', { text: l }))));
+          return undefined;
+        }
+        const yard = dto.from_boneyard ? `, ${dto.from_boneyard} from the Boneyard` : '';
+        out.replaceChildren(
+          el('p', { class: 'pl-head', text: `${dto.scenes} scenes over ${dto.days === 1 ? '1 day' : `${dto.days} days`}: ${dto.moved} would change day${yard}.` }),
+          ...(dto.warnings.length ? [el('ul', { class: 'pl-lines' }, ...dto.warnings.map((l) => el('li', { text: l })))] : []),
+          table(
+            ['', 'Now', 'Imported'],
+            dto.rows.map((r) => el('tr', { class: r.after < r.before ? 'pl-better' : r.after > r.before ? 'pl-warn' : '' }, el('td', { text: r.label }), el('td', { class: 'n', text: String(r.before) }), el('td', { class: 'n', text: String(r.after) }))),
+          ),
+        );
+        go.disabled = false;
+        return undefined;
+      };
+      paste.addEventListener('input', () => {
+        go.disabled = true;
+        clearTimeout(timer);
+        timer = setTimeout(() => later(check), 250);
+      });
+      const choose = async () => {
+        try {
+          const f = await invoke('pick_order');
+          if (!f) return;
+          paste.value = f.text;
+          later(check);
+        } catch (e) {
+          out.replaceChildren(el('p', { class: 'pl-head', text: String(e) }));
+        }
+      };
+      return box(
+        'Import Strip Order',
+        'pl-oim',
+        el('p', { class: 'modal-message', text: 'Paste the answer here, or choose its file (CSV or text). Only the order and the days are read, and every scene must be there once. Nothing changes until Apply; Undo takes it back.' }),
+        el('label', { class: 'visually-hidden', text: 'The answer', attrs: { for: paste.id } }),
+        paste,
+        out,
+        el('div', { class: 'modal-actions' }, button('Choose File\u2026', choose), button('Cancel', () => close(null)), go),
+      );
+    });
+    if (text) ctx.apply(invoke('import_order', { sub_board: sub, text }));
+  }
+
   /** What each count costs when comparing orders (entry 246), kept with the schedule. */
   async function orderWeights(weights) {
     await customDialog((close) => {
@@ -860,5 +954,7 @@ export function planCommands(ctx) {
     'plan.pin': () => pin(true),
     'plan.unpin': () => pin(false),
     'plan.suggest': () => suggestOrder(),
+    'plan.export_order': () => exportOrder(),
+    'plan.import_order': () => importOrder(),
   };
 }

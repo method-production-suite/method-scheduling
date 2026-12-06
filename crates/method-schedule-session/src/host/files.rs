@@ -42,6 +42,8 @@ pub(super) const COMMANDS: &[&str] = &[
     "export_report",
     "export_budget",
     "export_calendar",
+    "export_order",
+    "pick_order",
     "export_call_sheet",
     "export_drift",
     "revise_pick",
@@ -70,6 +72,8 @@ pub(super) const READS: &[&str] = &[
     "export_report",
     "export_budget",
     "export_calendar",
+    "export_order",
+    "pick_order",
     "export_call_sheet",
     "export_drift",
     "element_image",
@@ -187,6 +191,14 @@ struct AgainstArgs {
     file: Option<FileIn>,
     #[serde(default)]
     doc: Option<u32>,
+}
+
+#[derive(Deserialize)]
+struct OrderArgs {
+    sub_board: u32,
+    format: String,
+    #[serde(default)]
+    boneyard: bool,
 }
 
 #[derive(Deserialize)]
@@ -555,6 +567,17 @@ impl Host {
                     let d = files::calendar_download(&state.lock(), r.sub_board, r.person, None)?;
                     reply(Ok(Downloads::one(d.name, d.bytes)))
                 }
+                "export_order" => {
+                    let r: OrderArgs = args(command, a)?;
+                    let state = need()?;
+                    let d =
+                        files::order_download(&state.lock(), r.sub_board, &r.format, r.boneyard)?;
+                    reply(Ok(Downloads::one(d.name, d.bytes)))
+                }
+                "pick_order" => {
+                    let f = file_arg(command, a)?;
+                    reply(files::order_text(&f.file.name, &f.file.bytes))
+                }
                 "export_call_sheet" => {
                     let r: CallSheetArgs = args(command, a)?;
                     let state = need()?;
@@ -883,6 +906,76 @@ mod tests {
                 .ends_with("Shoot Days.ics")),
             Err(e) => assert!(e.message().contains("start date")),
         }
+        // Decision 254: the scenes out, an order back as a file, previewed, applied, undone.
+        let list = h
+            .dispatch(
+                "export_order",
+                &json!({ "sub_board": sub, "format": "txt", "boneyard": false }),
+            )
+            .unwrap();
+        let name = list["downloads"][0]["name"].as_str().unwrap();
+        assert!(name.ends_with("Scenes to Schedule.txt"), "{name}");
+        let list =
+            super::super::b64_decode(list["downloads"][0]["bytes"].as_str().unwrap()).unwrap();
+        let list = String::from_utf8(list).unwrap();
+        let answer: String = list
+            .split("\nSCENES\n")
+            .nth(1)
+            .unwrap()
+            .lines()
+            .map_while(|l| l.split(',').next().filter(|k| !k.is_empty()))
+            .skip(1)
+            .map(|k| format!("{k},1\n"))
+            .collect();
+        let answer = format!("Strip ID,Day\n{answer}");
+        let picked = h
+            .dispatch(
+                "pick_order",
+                &json!({ "file": { "name": "a.csv", "bytes": super::super::b64_encode(answer.as_bytes()) } }),
+            )
+            .unwrap();
+        assert_eq!(picked["text"], answer);
+        let was = h.dispatch("get_view", &json!({})).unwrap()["board"].clone();
+        let look = h
+            .dispatch(
+                "preview_order",
+                &json!({ "sub_board": sub, "text": answer }),
+            )
+            .unwrap();
+        assert_eq!(
+            (
+                look["days"].as_u64(),
+                look["refused"].as_array().unwrap().len()
+            ),
+            (Some(1), 0)
+        );
+        assert_eq!(
+            h.dispatch("get_view", &json!({})).unwrap()["board"],
+            was,
+            "only a look"
+        );
+        let bad = h
+            .dispatch(
+                "preview_order",
+                &json!({ "sub_board": sub, "text": "Strip ID,Day\nS1,1" }),
+            )
+            .unwrap();
+        assert!(!bad["refused"].as_array().unwrap().is_empty());
+        assert!(h
+            .dispatch(
+                "import_order",
+                &json!({ "sub_board": sub, "text": "Strip ID,Day\nS1,1" })
+            )
+            .is_err());
+        h.dispatch("import_order", &json!({ "sub_board": sub, "text": answer }))
+            .unwrap();
+        assert_ne!(h.dispatch("get_view", &json!({})).unwrap()["board"], was);
+        h.dispatch("undo", &json!({})).unwrap();
+        assert_eq!(
+            h.dispatch("get_view", &json!({})).unwrap()["board"],
+            was,
+            "one undo step"
+        );
         let cs = h
             .dispatch(
                 "export_call_sheet",

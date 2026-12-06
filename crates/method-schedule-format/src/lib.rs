@@ -10,6 +10,7 @@ pub mod export;
 #[cfg(test)]
 mod fuzz_tests;
 pub mod mscenes;
+pub mod order_file;
 pub mod pdf_info;
 mod plan;
 mod setup;
