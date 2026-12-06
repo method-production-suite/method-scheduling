@@ -143,7 +143,7 @@ export const SHORTCUTS = [
   { id: 'plan.locks', label: "Lock the schedule and see each actor's drift since", scope: 'menu' },
   { id: 'plan.pin', label: 'Keep the selected scenes in place when suggesting an order', scope: 'menu' },
   { id: 'plan.unpin', label: 'Let the selected scenes move when suggesting an order', scope: 'menu' },
-  { id: 'plan.suggest', label: "Suggest an order for the selection's sub-board, with before and after counts", scope: 'menu' },
+  { id: 'plan.suggest', label: "Auto-schedule: suggest an order for the selection's sub-board, with before and after counts", scope: 'menu' },
 
   // The board (click, Shift-click and Command-click or Ctrl-click select; drag to move)
   { id: 'board.previous', label: 'Select the strip above', keys: 'up', scope: 'board' },

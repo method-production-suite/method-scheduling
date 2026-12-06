@@ -43,8 +43,8 @@ Website: [methodschedule.com](https://methodschedule.com).
 | --- | --- | --- | --- |
 | Mac, Apple silicon | Yes, an app (`.dmg`) | Signed and notarized by Apple | By a person throughout development, and by the automated tests weekly |
 | Mac, Intel | Yes, the same app (`.dmg`), built for both chips | Signed and notarized by Apple | The Intel half by the automated tests, run the way an Intel Mac runs them before each release; not yet on an Intel Mac by a person |
-| Windows, 64-bit | Yes, an installer (`.exe`) | Not signed, and no certificate is planned: Windows warns that the publisher is unknown before it opens | Automated tests weekly; never installed by a person yet |
-| Linux, 64-bit | Yes, `.deb` and AppImage | Not signed | Automated tests weekly; never installed by a person yet |
+| Windows, 64-bit | Yes, an installer (`.exe`) | Not signed, and no certificate is planned: Windows warns that the publisher is unknown before it opens | Automated tests weekly; people outside the project have used it, and reports are welcome |
+| Linux, 64-bit | Yes, `.deb` and AppImage | Not signed | Automated tests weekly; people outside the project have used it, and reports are welcome |
 
 Not there yet: updates inside the app on Windows and Linux, and a hands-on check of
 printing, keys and file types on Windows and Linux. The full list is under
@@ -77,8 +77,8 @@ free, open tools for making films, from the first draft to the last shoot day.
 | Computer | Download | Status |
 |---|---|---|
 | macOS, Intel and Apple silicon | `Method-Schedule-macOS.dmg` | One universal app, signed and notarized. Checked by hand on an Apple silicon Mac; on Intel by the automated tests only. |
-| Windows, x64 | `Method-Schedule-windows-x64-setup.exe` | Built by CI, never installed by a person yet. Not signed, and no certificate is planned: Windows warns that the publisher is unknown before it opens. Reports welcome. |
-| Linux, x64 | `Method-Schedule-linux-amd64.deb`, `Method-Schedule-linux-x86_64.AppImage` | Built by CI, never installed by a person yet. Reports welcome. |
+| Windows, x64 | `Method-Schedule-windows-x64-setup.exe` | Built and tested automatically; people outside the project have used it, but we haven't checked it by hand. Not signed, and no certificate is planned: Windows warns that the publisher is unknown before it opens. Reports welcome. |
+| Linux, x64 | `Method-Schedule-linux-amd64.deb`, `Method-Schedule-linux-x86_64.AppImage` | Built and tested automatically; people outside the project have used it, but we haven't checked it by hand. Reports welcome. |
 
 ## A look around
 
@@ -132,7 +132,7 @@ docs/features.toml.
 ### Breakdown
 
 - **Script import.** Bring in a Fountain or `.fdx` script: one sheet per scene, its heading split into I/E, set and time of day, its length in eighths and its speaking characters as cast.
-- **Breakdown sheets.** Scenes, I/E, set, time of day, pages, shoot time, synopsis, location and the rest of the header, with the values other sheets use offered as you type.
+- **Breakdown sheets.** Scenes, I/E, set, time of day, pages, how many hours it takes to shoot, synopsis, location and the rest of the header, with the values other sheets use offered as you type.
 - **Elements by category.** Tag cast, props, vehicles and the rest by typing under a category or in one quick-add field, and cut, copy and paste them between sheets.
 - **Element manager.** Board IDs, notes, custom properties, images and linked elements, with merge, move and renumber, and each element's scenes, pages, work days and dates.
 - **Category settings.** Automatic board IDs, default holds and drops, daily quantities, and leaving a category or a single element off the board.
@@ -204,7 +204,7 @@ docs/features.toml.
 - **Sunrise and sunset.** Give each location its coordinates and see sunrise and sunset for every dated shoot day, with the US and Canada or EU daylight saving dates.
 - **Rest checks.** Set a turnaround per category and get a warning wherever a rest between wrap and the next call is too short.
 - **Schedule locks and drift.** Lock the schedule as sent, then see each actor's work days added, dropped and moved since, on screen or as a spreadsheet.
-- **Strip order suggestion.** Suggest Strip Order tries three orders around your pinned strips and red flags, adds up a cost for each that you can check by hand (actors' work days, location changes within a day, day and night switches, red flag clashes) and suggests the cheapest; when none beats the board, nothing moves.
+- **Auto-scheduling.** Auto-Schedule suggests a strip order, with no AI and nothing sent anywhere. It tries three orders around your pinned strips and red flags, adds up a cost for each that you can check by hand (actors' work days, location changes within a day, day and night switches, red flag clashes) and suggests the cheapest; when none beats the board, nothing moves.
 - **Call sheet data.** A shoot day's call sheet data as JSON or CSV, ready for whatever lays out your call sheets.
 - **A printed call sheet.** A shoot day's call sheet printed or saved as a PDF: call and wrap, sunrise and sunset, the scenes with their times, the cast on set with each person's call and wrap, each crew department's call, other elements, notes and the next two shoot days in brief.
 - **What was shot.** Mark each scene shot, in part or finished: the board dims finished scenes, every day says the pages still to shoot, and an export sets what was shot beside the plan.

@@ -26,7 +26,7 @@ const FIELD_DEFS = [
   ['int_ext', 'I/E', 'w-xs', ''],
   ['set', 'Set', 'bd-fill', ''],
   ['time_of_day', 'D/N', 'w-m', '', 'Time of day'],
-  ['shoot_time', 'Shoot time', 'w-xs', 'h:mm'],
+  ['shoot_time', 'Shoot time (hours)', 'w-xs', 'h:mm'],
   ['synopsis', 'Synopsis', 'bd-fill', '', null, 'area'],
   ['location', 'Location', 'w-l', ''],
   ['pages', 'Pages', '', '', null, 'pages'],
@@ -40,6 +40,8 @@ const FIELD_DEFS = [
   ['sunrise', 'Sunrise', 'w-xs', 'hh:mm'],
   ['sunset', 'Sunset', 'w-xs', 'hh:mm'],
 ];
+/** What a field is for, on hover, where its label leaves that open. */
+const TIPS = { shoot_time: 'How long you think the scene takes to shoot. Type 1:30 or 1.5 for an hour and a half. Day breaks by shoot time and Auto-Schedule use it.' };
 const DEF = new Map(FIELD_DEFS.map((f) => [f[0], f]));
 /** Every text field the sheet fills from the view (the page fields are filled apart). */
 const FIELDS = FIELD_DEFS.filter((f) => f[5] !== 'pages').map((f) => f[0]);
@@ -510,7 +512,7 @@ export function createBreakdown(host, actions) {
       if (e.key === 'Enter') input.dispatchEvent(new Event('change'));
     });
     inputs[field] = input;
-    return el('label', { class: `bd-field${cls === 'bd-fill' ? ' bd-grow' : ''}`, title: name || null, attrs: { for: id } }, el('span', { text: label }), values ? el('div', { class: 'bd-combo bd-values' }, input, values) : input);
+    return el('label', { class: `bd-field${cls === 'bd-fill' ? ' bd-grow' : ''}`, title: TIPS[field] || name || null, attrs: { for: id } }, el('span', { text: label }), values ? el('div', { class: 'bd-combo bd-values' }, input, values) : input);
   }
 
   function pagesField() {
