@@ -102,6 +102,9 @@ const COMMANDS: &[&str] = &[
     // Red flags (src/redflags.rs)
     "red_flags_view",
     "set_red_flag",
+    "available_dates",
+    "preview_available",
+    "set_available",
     "delete_red_flag",
     "add_red_flag_type",
     "rename_red_flag_type",

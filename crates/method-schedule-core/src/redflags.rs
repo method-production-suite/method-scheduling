@@ -134,6 +134,185 @@ pub fn red_flags(s: &Schedule, board: BoardId, sub: SubBoardId) -> Result<RedFla
     Ok(out)
 }
 
+/// A run of dates something can work, both ends included; `None` at an end has no limit.
+pub type Open = (Option<Date>, Option<Date>);
+
+/// Whether a date is in the years 1900 to 9999, as days from 1970.
+fn in_years(d: Date) -> bool {
+    (-25_567..=2_932_896).contains(&d.0)
+}
+
+/// Runs in date order, with ones that touch or overlap joined. Refused when one ends before
+/// it starts or is outside the years 1900 to 9999.
+fn joined(runs: &[Open]) -> Result<Vec<Open>, Error> {
+    let bad = |t: String| Err(Error::Broken(t));
+    for (a, z) in runs {
+        if [*a, *z].into_iter().flatten().any(|d| !in_years(d)) {
+            return bad("a date is outside the years 1900 to 9999".to_string());
+        }
+        if let (Some(a), Some(z)) = (a, z) {
+            if z < a {
+                return bad(format!("{a} to {z} ends before it starts"));
+            }
+        }
+    }
+    let mut v = runs.to_vec();
+    v.sort();
+    let mut out: Vec<Open> = Vec::new();
+    for (a, z) in v {
+        match out.last_mut() {
+            // It starts inside the last run, or the day after it.
+            Some((_, last)) if last.is_none_or(|l| a.is_none_or(|a| a <= l.add_days(1))) => {
+                *last = match (*last, z) {
+                    (Some(x), Some(y)) => Some(x.max(y)),
+                    _ => None,
+                };
+            }
+            _ => out.push((a, z)),
+        }
+    }
+    Ok(out)
+}
+
+/// The dates left when `flags` rule theirs out (decision 255).
+pub fn available(flags: &[RedFlagDates]) -> Vec<Open> {
+    let off: Vec<Open> = flags
+        .iter()
+        .map(|f| match *f {
+            RedFlagDates::Range { from, to } => (Some(from), Some(to)),
+            RedFlagDates::NotBefore(d) => (None, Some(d.add_days(-1))),
+            RedFlagDates::NotAfter(d) => (Some(d.add_days(1)), None),
+        })
+        .collect();
+    let off = joined(&off).unwrap_or(off);
+    let mut out = Vec::new();
+    let mut start = Some(None);
+    for (a, z) in off {
+        if let (Some(from), Some(a)) = (start, a) {
+            let to = a.add_days(-1);
+            if from.is_none_or(|f| f <= to) {
+                out.push((from, Some(to)));
+            }
+        }
+        start = z.map(|z| Some(z.add_days(1)));
+    }
+    out.extend(start.map(|from| (from, None)));
+    out
+}
+
+/// The red flags that rule out every date but `runs`, for all time, so they hold wherever
+/// the schedule moves (decision 255). None when every date is in.
+pub fn all_but(runs: &[Open]) -> Result<Vec<RedFlagDates>, Error> {
+    let runs = joined(runs)?;
+    let (Some(first), Some(last)) = (runs.first(), runs.last()) else {
+        return Err(Error::Broken("give at least one date".to_string()));
+    };
+    let mut out = Vec::new();
+    out.extend(first.0.map(RedFlagDates::NotBefore));
+    for w in runs.windows(2) {
+        if let (Some(a), Some(z)) = (w[0].1, w[1].0) {
+            out.push(RedFlagDates::Range {
+                from: a.add_days(1),
+                to: z.add_days(-1),
+            });
+        }
+    }
+    out.extend(last.1.map(RedFlagDates::NotAfter));
+    Ok(out)
+}
+
+/// What setting an element's available dates would change: flags to take off, dates to add.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Availability {
+    pub remove: Vec<RedFlagId>,
+    pub add: Vec<RedFlagDates>,
+}
+
+/// The flags available dates are kept as: the element's hard ones of the Unavailable type.
+/// Soft flags and other types are the person's own, and never touched.
+pub fn limits(s: &Schedule, element: ElementId) -> Vec<&crate::model::RedFlag> {
+    let kind = unavailable(s);
+    s.element(element).map_or(Vec::new(), |e| {
+        e.red_flags
+            .iter()
+            .filter(|f| f.hard && Some(f.kind) == kind)
+            .collect()
+    })
+}
+
+/// The Unavailable red flag type, when the schedule has it.
+fn unavailable(s: &Schedule) -> Option<RedFlagTypeId> {
+    s.red_flag_types
+        .iter()
+        .find(|t| t.builtin == Some(crate::model::EventKind::Unavailable))
+        .or_else(|| {
+            s.red_flag_types
+                .iter()
+                .find(|t| crate::model::same_name(&t.name, "Unavailable"))
+        })
+        .map(|t| t.id)
+}
+
+/// What it takes for `element` to be available on `runs` alone; no runs at all is any date.
+/// A flag already right stays, with its note; when the flags already say just this, nothing
+/// changes.
+pub fn plan_available(
+    s: &Schedule,
+    element: ElementId,
+    runs: &[Open],
+) -> Result<Availability, Error> {
+    s.element(element).ok_or(Error::NoSuchElement(element))?;
+    let have = limits(s, element);
+    let want = if runs.is_empty() {
+        Vec::new()
+    } else {
+        all_but(runs)?
+    };
+    let now: Vec<RedFlagDates> = have.iter().map(|f| f.dates).collect();
+    if available(&now) == available(&want) {
+        return Ok(Availability::default());
+    }
+    Ok(Availability {
+        remove: have
+            .iter()
+            .filter(|f| !want.contains(&f.dates))
+            .map(|f| f.id)
+            .collect(),
+        add: want.into_iter().filter(|d| !now.contains(d)).collect(),
+    })
+}
+
+/// Makes `element` available on `runs` alone ([`plan_available`]).
+pub fn set_available(
+    s: &mut Schedule,
+    element: ElementId,
+    runs: &[Open],
+) -> Result<Availability, Error> {
+    let change = plan_available(s, element, runs)?;
+    for id in &change.remove {
+        s.delete_red_flag(*id)?;
+    }
+    if !change.add.is_empty() {
+        let kind = match unavailable(s) {
+            Some(k) => k,
+            None => s.add_red_flag_type("Unavailable")?,
+        };
+        for dates in &change.add {
+            s.set_red_flag(
+                element,
+                crate::model::RedFlag {
+                    id: RedFlagId(0),
+                    kind,
+                    dates: *dates,
+                    note: String::new(),
+                    hard: true,
+                },
+            )?;
+        }
+    }
+    Ok(change)
+}
+
 /// Dates picked one by one (several on a small calendar, behavior note 23) as the fewest
 /// ranges: each run of following dates one range, in date order, each date once.
 pub fn runs(dates: &[Date]) -> Vec<RedFlagDates> {
@@ -156,6 +335,150 @@ pub fn runs(dates: &[Date]) -> Vec<RedFlagDates> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn open(a: &str, z: &str) -> Open {
+        (a.parse().ok(), z.parse().ok())
+    }
+
+    /// Decision 255: the flags for some available dates rule out every other date, and give
+    /// the same dates back.
+    #[test]
+    fn available_dates_become_flags_and_come_back() {
+        let cases: &[(&[(&str, &str)], usize, &[(&str, &str)])] = &[
+            (
+                &[("2027-05-03", "2027-05-07")],
+                2,
+                &[("2027-05-03", "2027-05-07")],
+            ),
+            (
+                &[("2027-05-10", "2027-05-10"), ("2027-05-03", "2027-05-07")],
+                3,
+                &[("2027-05-03", "2027-05-07"), ("2027-05-10", "2027-05-10")],
+            ),
+            // Touching and overlapping runs are one.
+            (
+                &[
+                    ("2027-05-03", "2027-05-05"),
+                    ("2027-05-06", "2027-05-07"),
+                    ("2027-05-04", "2027-05-06"),
+                ],
+                2,
+                &[("2027-05-03", "2027-05-07")],
+            ),
+            (&[("2027-05-03", "")], 1, &[("2027-05-03", "")]),
+            (&[("", "2027-05-07")], 1, &[("", "2027-05-07")]),
+            (
+                &[("", "2027-05-07"), ("2027-06-01", "")],
+                1,
+                &[("", "2027-05-07"), ("2027-06-01", "")],
+            ),
+            // Every date: nothing to rule out.
+            (&[("", "2027-05-07"), ("2027-05-01", "")], 0, &[("", "")]),
+            (&[("", "")], 0, &[("", "")]),
+        ];
+        for (given, flags, back) in cases {
+            let runs: Vec<Open> = given.iter().map(|(a, z)| open(a, z)).collect();
+            let f = all_but(&runs).unwrap();
+            assert_eq!(f.len(), *flags, "{given:?}: {f:?}");
+            let want: Vec<Open> = back.iter().map(|(a, z)| open(a, z)).collect();
+            assert_eq!(available(&f), want, "{given:?}");
+            // Date by date, in and out.
+            let first: Date = "2026-12-01".parse().unwrap();
+            for d in (0..400).map(|n| first.add_days(n)) {
+                let inside = runs
+                    .iter()
+                    .any(|(a, z)| a.is_none_or(|a| a <= d) && z.is_none_or(|z| d <= z));
+                assert_eq!(f.iter().all(|x| !x.covers(d)), inside, "{given:?} {d}");
+            }
+        }
+        assert!(all_but(&[]).is_err());
+        assert!(all_but(&[open("2027-05-07", "2027-05-03")]).is_err());
+        assert!(all_but(&[(Some(Date(i32::MAX)), None)]).is_err());
+        assert!(all_but(&[(None, Some(Date(i32::MIN)))]).is_err());
+        // A flag that leaves no date at all.
+        assert!(available(&[
+            RedFlagDates::NotBefore("2027-05-10".parse().unwrap()),
+            RedFlagDates::NotAfter("2027-05-01".parse().unwrap()),
+        ])
+        .is_empty());
+    }
+
+    #[test]
+    fn setting_available_dates_replaces_only_its_own_flags() {
+        use crate::model::RedFlag;
+        let mut s = Schedule::with_default_categories("T");
+        s.standard_red_flag_types();
+        let cast = s.cast().unwrap();
+        let ann = s.add_element(cast, "ANN").unwrap();
+        let kind = unavailable(&s).unwrap();
+        let travel = s.red_flag_types.iter().find(|t| t.id != kind).unwrap().id;
+        let d = |t: &str| t.parse::<Date>().unwrap();
+        let on = |x: &str| RedFlagDates::Range {
+            from: d(x),
+            to: d(x),
+        };
+        let add = |s: &mut Schedule, kind, dates, hard, note: &str| {
+            s.set_red_flag(
+                ann,
+                RedFlag {
+                    id: RedFlagId(0),
+                    kind,
+                    dates,
+                    hard,
+                    note: note.into(),
+                },
+            )
+            .unwrap()
+        };
+        let soft = add(&mut s, kind, on("2027-05-05"), false, "would rather not");
+        let trip = add(&mut s, travel, on("2027-05-02"), true, "flies in");
+        let old = add(&mut s, kind, on("2027-06-01"), true, "school");
+        let end = add(
+            &mut s,
+            kind,
+            RedFlagDates::NotAfter(d("2027-05-20")),
+            true,
+            "another job",
+        );
+        let may = [(Some(d("2027-05-03")), Some(d("2027-05-20")))];
+        let change = set_available(&mut s, ann, &may).unwrap();
+        assert_eq!(change.remove, [old]);
+        assert_eq!(change.add, [RedFlagDates::NotBefore(d("2027-05-03"))]);
+        s.check().unwrap();
+        let ids: Vec<RedFlagId> = s
+            .element(ann)
+            .unwrap()
+            .red_flags
+            .iter()
+            .map(|f| f.id)
+            .collect();
+        assert_eq!(
+            ids[..3],
+            [soft, trip, end],
+            "its own flags alone, notes and all"
+        );
+        assert_eq!(
+            available(&limits(&s, ann).iter().map(|f| f.dates).collect::<Vec<_>>()),
+            may
+        );
+        // The same again changes nothing; no dates at all is any date.
+        let before = s.clone();
+        assert_eq!(
+            set_available(&mut s, ann, &may).unwrap(),
+            Availability::default()
+        );
+        assert_eq!(s, before);
+        set_available(&mut s, ann, &[]).unwrap();
+        assert!(limits(&s, ann).is_empty());
+        assert_eq!(s.element(ann).unwrap().red_flags.len(), 2);
+        // A schedule without the type gets it.
+        let mut bare = Schedule::new("T");
+        let bo = bare.add_element(bare.cast().unwrap(), "BO").unwrap();
+        bare.red_flag_types.clear();
+        set_available(&mut bare, bo, &may).unwrap();
+        assert_eq!(limits(&bare, bo).len(), 2);
+        bare.check().unwrap();
+    }
     use crate::model::{
         DayKind, Event, EventKind, Place, RedFlag, RedFlagDates, Sheet, StripId, StripKind,
     };

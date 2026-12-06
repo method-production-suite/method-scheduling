@@ -75,6 +75,9 @@ pub const COMMANDS: &[&str] = &[
     "delete_element",
     "red_flags_view",
     "set_red_flag",
+    "available_dates",
+    "preview_available",
+    "set_available",
     "delete_red_flag",
     "add_red_flag_type",
     "rename_red_flag_type",
@@ -161,6 +164,8 @@ pub const READS: &[&str] = &[
     "elements_view",
     "element_days",
     "red_flags_view",
+    "available_dates",
+    "preview_available",
     "calendar_view",
     "find_text",
     "timeline_data",
@@ -792,6 +797,23 @@ mod app_cmds {
                 crate::commands::app::set_red_flag(
                     &window, state, element, flag,
                 )
+            }),
+            "available_dates" => call!(command, a, snake {
+                element: u32,
+            } => {
+                crate::commands::app::available_dates(state, element)
+            }),
+            "preview_available" => call!(command, a, snake {
+                element: u32,
+                text: String,
+            } => {
+                crate::commands::app::preview_available(state, element, text)
+            }),
+            "set_available" => call!(command, a, snake {
+                element: u32,
+                text: String,
+            } => {
+                crate::commands::app::set_available(&window, state, element, text)
             }),
             "delete_red_flag" => call!(command, a, snake {
                 flag: u32,

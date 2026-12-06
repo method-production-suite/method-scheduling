@@ -6098,3 +6098,20 @@ leaves M1; if the owner wants it, it comes back as a strip height option.
 - Tests: `order::tests` (forty random orders of Field Station among them),
   `order_file::tests` (every likely shape of answer, and bytes of any kind), the browser host's
   (out, back, one undo step) and the command line's.
+
+## 255. Available dates (2026-12-06)
+
+- **Asked for** by a user (discussion 162): say when someone can work, not only when they
+  can't. The Elements tab's Available Dates takes the dates an element can work, one date or
+  run a line (`2027-05-03 to 2027-05-07`, `from 2027-06-01`, `until 2027-05-07`), and makes red
+  flags for every other date.
+- **No change to the file.** "Not before", "not after" and the gaps between rule out every
+  other date for all time, so moving the schedule can't leave a date uncovered. The dates are
+  worked back out of the flags whenever the dialog opens, so people edit dates, not flags.
+- **Which flags**: the element's hard ones of the Unavailable type (added when the schedule
+  has none). Soft flags and other types are never touched. A flag that is already right stays,
+  with its note. The dialog lists what it will add and take off first; one undo step.
+- **Elements only**: a scene's Location field has no dates of its own. A location that needs
+  them can be an element, in a category of its own.
+- Tests: every date of a year in and out for each shape of run and back again, only its own
+  flags replaced, the ways people type dates, and the sample's MARA set and cleared.

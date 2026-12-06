@@ -162,6 +162,129 @@ pub fn set_red_flag(s: &mut Schedule, element: u32, input: &RedFlagInput) -> Edi
     .map_err(say)
 }
 
+/// The most runs of available dates one element takes.
+const MAX_RUNS: usize = 400;
+
+/// Available dates as typed (decision 255): one date or run a line (or `;` between them):
+/// `2027-05-03`, `5/3/2027 to 5/7/2027`, `from 5/3/2027`, `until 5/7/2027`.
+pub fn parse_available(text: &str) -> EditResult<Vec<method_schedule_core::redflags::Open>> {
+    let mut out = Vec::new();
+    for raw in text.split(['\n', ';']) {
+        let t = raw.split_whitespace().collect::<Vec<_>>().join(" ");
+        if t.is_empty() {
+            continue;
+        }
+        if out.len() >= MAX_RUNS {
+            return Err(format!("That's more than {MAX_RUNS} lines of dates."));
+        }
+        let lower = t.to_lowercase();
+        let say = || {
+            let short: String = t.chars().take(60).collect();
+            format!("\u{201c}{short}\u{201d} isn't dates the app can read. Type 2027-05-03, or 2027-05-03 to 2027-05-07.")
+        };
+        let day = |x: &str| crate::calendar::typed_date(x.trim()).ok_or_else(say);
+        let run = if let Some(x) = lower.strip_prefix("from ").filter(|x| !x.contains(" to ")) {
+            (Some(day(x)?), None)
+        } else if let Some(x) = ["until ", "till ", "up to ", "through "]
+            .iter()
+            .find_map(|w| lower.strip_prefix(w))
+        {
+            (None, Some(day(x)?))
+        } else {
+            let body = lower.strip_prefix("from ").unwrap_or(&lower);
+            let two = [" to ", " through ", " - ", "\u{2013}", "\u{2014}"]
+                .iter()
+                .find_map(|w| body.split_once(w));
+            match two {
+                Some((a, z)) => (Some(day(a)?), Some(day(z)?)),
+                None => {
+                    let d = day(body)?;
+                    (Some(d), Some(d))
+                }
+            }
+        };
+        if let (Some(a), Some(z)) = run {
+            if z < a {
+                return Err(format!("{a} to {z} ends before it starts."));
+            }
+        }
+        out.push(run);
+    }
+    Ok(out)
+}
+
+fn run_text((a, z): &method_schedule_core::redflags::Open) -> String {
+    match (a, z) {
+        (Some(a), Some(z)) if a == z => a.to_string(),
+        (Some(a), Some(z)) => format!("{a} to {z}"),
+        (Some(a), None) => format!("from {a}"),
+        (None, Some(z)) => format!("until {z}"),
+        (None, None) => String::new(),
+    }
+}
+
+/// An element's available dates for the dialog: as typed, empty when any date will do.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct AvailableDto {
+    pub element: u32,
+    pub name: String,
+    pub text: String,
+    /// The red flags there now leave no date at all.
+    pub none: bool,
+}
+
+/// What setting them would do: red flags added and taken off, in words.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct AvailableChangeDto {
+    pub add: Vec<String>,
+    pub remove: Vec<String>,
+}
+
+fn element_of(s: &Schedule, element: u32) -> EditResult<ElementId> {
+    s.element(ElementId(element))
+        .map(|e| e.id)
+        .ok_or_else(|| crate::elements::say(Error::NoSuchElement(ElementId(element))))
+}
+
+pub fn available_dates(s: &Schedule, element: u32) -> EditResult<AvailableDto> {
+    use method_schedule_core::redflags::{available, limits};
+    let el = element_of(s, element)?;
+    let flags: Vec<RedFlagDates> = limits(s, el).iter().map(|f| f.dates).collect();
+    let runs = available(&flags);
+    Ok(AvailableDto {
+        element,
+        name: s.element(el).map(|e| e.name.clone()).unwrap_or_default(),
+        text: runs.iter().map(run_text).collect::<Vec<_>>().join("\n"),
+        none: runs.is_empty(),
+    })
+}
+
+pub fn preview_available(s: &Schedule, element: u32, text: &str) -> EditResult<AvailableChangeDto> {
+    let el = element_of(s, element)?;
+    let change = method_schedule_core::redflags::plan_available(s, el, &parse_available(text)?)
+        .map_err(say)?;
+    Ok(AvailableChangeDto {
+        add: change.add.iter().map(RedFlagDates::text).collect(),
+        remove: change
+            .remove
+            .iter()
+            .filter_map(|id| s.red_flag(*id))
+            .map(|(_, f)| match f.note.trim() {
+                "" => f.dates.text(),
+                note => format!("{} ({note})", f.dates.text()),
+            })
+            .collect(),
+    })
+}
+
+pub fn set_available(s: &mut Schedule, element: u32, text: &str) -> EditResult {
+    let el = element_of(s, element)?;
+    let runs = parse_available(text)?;
+    method_schedule_core::redflags::set_available(s, el, &runs)
+        .map(|_| ())
+        .map_err(say)
+}
+
 /// Deletes red flag `flag`.
 pub fn delete_red_flag(s: &mut Schedule, flag: u32) -> EditResult {
     s.delete_red_flag(RedFlagId(flag)).map_err(say)
@@ -798,6 +921,74 @@ pub fn red_flags_view(s: &Schedule, sub: u32) -> Result<RedFlagsDto, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn available_dates_read_as_people_type_them() {
+        let iso = |t: &str| {
+            parse_available(t).map(|v| v.iter().map(run_text).collect::<Vec<_>>().join("; "))
+        };
+        for (typed, want) in [
+            ("", ""),
+            ("2027-05-03", "2027-05-03"),
+            ("5/3/2027 to 5/7/2027", "2027-05-03 to 2027-05-07"),
+            ("2027-05-03 - 2027-05-07", "2027-05-03 to 2027-05-07"),
+            ("2027-05-03\u{2013}2027-05-07", "2027-05-03 to 2027-05-07"),
+            (
+                "From  2027-05-03\nUNTIL 2027-05-07",
+                "from 2027-05-03; until 2027-05-07",
+            ),
+            ("from 2027-05-03 to 2027-05-07", "2027-05-03 to 2027-05-07"),
+            (" 2027-05-03 ;\n\n 2027-05-10 ", "2027-05-03; 2027-05-10"),
+        ] {
+            assert_eq!(iso(typed).unwrap(), want, "{typed:?}");
+        }
+        for bad in [
+            "weekends",
+            "2027-05-03 to",
+            "2027-02-30",
+            "to 2027-05-03 to 2027-05-04",
+            "2027-05-07 to 2027-05-03",
+            "from",
+        ] {
+            assert!(parse_available(bad).is_err(), "{bad:?}");
+        }
+        assert!(parse_available(&"2027-05-03\n".repeat(MAX_RUNS + 1)).is_err());
+        // Set, shown back, previewed, cleared.
+        let mut s = method_schedule_core::sample::field_station();
+        let mara = s.elements.iter().find(|e| e.name == "MARA").unwrap().id.0;
+        let had = s
+            .elements
+            .iter()
+            .find(|e| e.id.0 == mara)
+            .unwrap()
+            .red_flags
+            .len();
+        let t = "2027-05-03 to 2027-05-07\n2027-05-10";
+        let look = preview_available(&s, mara, t).unwrap();
+        assert_eq!(
+            look.add,
+            [
+                "not before 2027-05-03",
+                "2027-05-08 to 2027-05-09",
+                "not after 2027-05-10"
+            ]
+        );
+        set_available(&mut s, mara, t).unwrap();
+        assert_eq!(available_dates(&s, mara).unwrap().text, t);
+        assert!(preview_available(&s, mara, t).unwrap().add.is_empty());
+        set_available(&mut s, mara, "").unwrap();
+        assert_eq!(available_dates(&s, mara).unwrap().text, "");
+        assert_eq!(
+            s.elements
+                .iter()
+                .find(|e| e.id.0 == mara)
+                .unwrap()
+                .red_flags
+                .len(),
+            had
+        );
+        assert!(available_dates(&s, 999_999).is_err());
+    }
     use crate::session::Session;
     use method_schedule_core::model::{Event, EventKind, Place, Sheet, StripId, SubBoardId};
 

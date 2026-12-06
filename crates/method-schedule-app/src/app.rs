@@ -1542,6 +1542,38 @@ pub fn set_red_flag<R: Runtime>(
     )
 }
 
+/// The dates an element can work (decision 255).
+#[tauri::command(rename_all = "snake_case")]
+pub fn available_dates(state: Doc, element: u32) -> CmdResult<redflags::AvailableDto> {
+    method_schedule_session::commands::app::available_dates(&*state, element)
+}
+
+/// What setting them would do to its red flags.
+#[tauri::command(rename_all = "snake_case")]
+pub fn preview_available(
+    state: Doc,
+    element: u32,
+    text: String,
+) -> CmdResult<redflags::AvailableChangeDto> {
+    method_schedule_session::commands::app::preview_available(&*state, element, text)
+}
+
+/// Sets the dates an element can work.
+#[tauri::command(rename_all = "snake_case")]
+pub fn set_available<R: Runtime>(
+    window: WebviewWindow<R>,
+    state: Doc,
+    element: u32,
+    text: String,
+) -> CmdResult {
+    method_schedule_session::commands::app::set_available(
+        &crate::app::Win(&window),
+        &*state,
+        element,
+        text,
+    )
+}
+
 /// Deletes a red flag (the page has asked first).
 #[tauri::command(rename_all = "snake_case")]
 pub fn delete_red_flag<R: Runtime>(window: WebviewWindow<R>, state: Doc, flag: u32) -> CmdResult {
@@ -1918,6 +1950,9 @@ pub fn run() {
             element_image,
             red_flags_view,
             set_red_flag,
+            available_dates,
+            preview_available,
+            set_available,
             delete_red_flag,
             add_red_flag_type,
             rename_red_flag_type,

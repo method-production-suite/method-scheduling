@@ -1684,6 +1684,12 @@ const commands = {
       }
     });
   },
+  available_dates: ({ element }) => ({ element, name: needEl(model, element).name, text: '', none: false }),
+  preview_available: ({ text }) => {
+    if (/weekend/.test(text)) throw '\u201cweekends\u201d isn\u2019t dates the app can read. Type 2027-05-03, or 2027-05-03 to 2027-05-07.';
+    return text.trim() ? { add: ['not before 2027-05-03', '2027-05-08 to 2027-05-09', 'not after 2027-05-10'], remove: ['on 2027-06-01 (school)'] } : { add: [], remove: [] };
+  },
+  set_available: () => edit(() => {}),
   set_red_flag: ({ element, flag }) => {
     const e = needEl(model, element);
     const keys = Object.keys(flag).sort().join(',');

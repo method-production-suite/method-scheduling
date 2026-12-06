@@ -310,7 +310,8 @@ is written to the caller. Its reader (encoding detection, delimiter sniffing) is
 list import when one comes.
 
 Done: a strip order worked out somewhere else (D254, 2026-12-06), from a user's ask (discussion
-162): the scenes out as a spreadsheet or text, an order back, previewed and checked.
+162): the scenes out as a spreadsheet or text, an order back, previewed and checked. Available dates, from the
+same ask (D255): the dates someone can work, kept as red flags for the rest.
 
 Next, with shared code from craft-libs (SUITE-STANDARDS.md section 9, 2026-12-05). Schedule
 is a Tauri app, so only crates with no egui, `craft-host` or `craft-ui` underneath:
