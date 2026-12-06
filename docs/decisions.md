@@ -6059,7 +6059,10 @@ leaves M1; if the owner wants it, it comes back as a strip height option.
   in its category; a category changed there doesn't move it. A re-import adds tags and never
   takes one off.
 - **Quantity**: set on the sheet when the element is new there or its quantity is still 1, so
-  a count set by hand stays.
+  a count set by hand stays. One out of range is ignored and the tag kept (MReview on #172).
+- **Merging**: two copies can each give one id to a different element (each imported the tag
+  by name into an element of its own). The merge keeps it on ours, else the first, takes it
+  off the other and says so in its notes, so the result still passes `Schedule::check`.
 - **The file**: `story_id` on an element, left out when none; one element per id
   (`Schedule::check`). A merge treats it as any element field. Pasting or copying elements
   doesn't carry it (they are made by name). Files with one don't open in 0.9.0 or earlier.

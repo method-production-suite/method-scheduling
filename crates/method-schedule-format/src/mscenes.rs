@@ -71,8 +71,8 @@ const MAX_TAGS: usize = 2_000;
 const MAX_TAG_TEXT: usize = 100;
 
 /// One breakdown tag as agreed with Storyteller (decision 253):
-/// `{"id", "category", "name", "quantity"?}`. `None` for a malformed one or a cast tag (cast
-/// comes from `cast` and `nonspeaking`).
+/// `{"id", "category", "name", "quantity"?}`. `None` for a malformed id, category or name,
+/// or a cast tag (cast comes from `cast` and `nonspeaking`); a bad quantity is ignored.
 fn read_tag(v: &serde_json::Value) -> Option<ImportedTag> {
     let text = |k: &str| {
         v.get(k)
@@ -91,14 +91,12 @@ fn read_tag(v: &serde_json::Value) -> Option<ImportedTag> {
     if method_schedule_core::revise::is_cast_name(category) {
         return None;
     }
-    let quantity = match v.get("quantity") {
-        None => None,
-        Some(q) => Some(
-            q.as_u64()
-                .filter(|q| (2..=9999).contains(q))
-                .map(|q| q as u32)?,
-        ),
-    };
+    // A quantity out of range or not a whole number is ignored, the tag kept (MReview).
+    let quantity = v
+        .get("quantity")
+        .and_then(|q| q.as_u64())
+        .filter(|q| (2..=9999).contains(q))
+        .map(|q| q as u32);
     Some(ImportedTag {
         category: category.to_string(),
         name: name.to_string(),
@@ -244,6 +242,7 @@ mod tests {
                 {"id": "t-4", "category": "Wardrobe", "name": "COAT", "quantity": 1},
                 {"id": "t-5", "category": "Wardrobe", "name": "LINE\nBREAK"},
                 {"category": "Wardrobe", "name": "NO ID"},
+                {"id": "t-6", "category": "Wardrobe", "name": "BOOTS", "quantity": "many"},
                 "not an object",
             ]),
             false,
@@ -262,10 +261,12 @@ mod tests {
             [
                 ("t-1", "Hand props", "RADIO", None),
                 ("t-2", "Background", "HIKERS", Some(12)),
+                ("t-4", "Wardrobe", "COAT", None),
+                ("t-6", "Wardrobe", "BOOTS", None),
             ]
         );
-        // bad id, empty category, quantity 1 written out, a line break, no id, not an object.
-        assert_eq!(s.skipped_tags, 6);
+        // bad id, empty category, a line break, no id, not an object.
+        assert_eq!(s.skipped_tags, 5);
         // An omitted scene carries none.
         let s = parse(&tagged(
             json!([{"id": "t-1", "category": "Props", "name": "R"}]),

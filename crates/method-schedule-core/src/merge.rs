@@ -303,6 +303,7 @@ pub fn merge_with(
     s.tidy_report_filters();
     tidy(&mut s);
     crate::plan::tidy(&mut s);
+    one_story_id_each(&mut s, ours, &mut cx.fallbacks);
     repair(&mut s, &m, &mut cx.fallbacks);
     // A board that picked a layout the merged library lacks goes back to its own.
     let lib = s.layouts.clone();
@@ -2575,6 +2576,37 @@ fn tidy(s: &mut Schedule) {
 
 /// Puts right what the merge left inconsistent, falling back to ours for the part at
 /// fault, and says what it did. Ours whole when nothing else works.
+/// Decision 253: a Storyteller id on one element at most. Two copies can each give the same
+/// id to a different element (each imported the tag by name into an element of its own);
+/// ours keeps it, else the first element, and the other loses it, said in the fallbacks.
+fn one_story_id_each(s: &mut Schedule, ours: &Schedule, out: &mut Vec<String>) {
+    // Ours first, where the merged element still has that id.
+    let mut owner: std::collections::HashMap<String, ElementId> = ours
+        .elements
+        .iter()
+        .filter_map(|e| Some((e.story_id.clone()?, e.id)))
+        .filter(|(sid, id)| s.element(*id).and_then(|x| x.story_id.as_ref()) == Some(sid))
+        .collect();
+    for e in &mut s.elements {
+        let Some(sid) = e.story_id.clone() else {
+            continue;
+        };
+        match owner.get(&sid) {
+            Some(id) if *id != e.id => {
+                out.push(format!(
+                    "Element {}: its Storyteller id is on another element, so it was taken off this one",
+                    quoted(&e.name)
+                ));
+                e.story_id = None;
+            }
+            Some(_) => {}
+            None => {
+                owner.insert(sid, e.id);
+            }
+        }
+    }
+}
+
 fn repair(s: &mut Schedule, m: &M, out: &mut Vec<String>) {
     for _ in 0..4 {
         s.tidy_report_filters();
@@ -3117,6 +3149,44 @@ fn max_id(s: &Schedule) -> u32 {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+
+    /// Decision 253: two copies gave one Storyteller id to different elements; ours keeps
+    /// it and the merge still hangs together.
+    #[test]
+    fn a_storyteller_id_stays_on_one_element() {
+        let mut base = Schedule::new("ZTEST Story");
+        let props = base.add_category("Props");
+        let mut ours = base.clone();
+        let mut theirs = base.clone();
+        let a = ours.add_element(props, "RADIO").unwrap();
+        ours.elements
+            .iter_mut()
+            .find(|e| e.id == a)
+            .unwrap()
+            .story_id = Some("e1".into());
+        let b = theirs.add_element(props, "WALKIE").unwrap();
+        theirs
+            .elements
+            .iter_mut()
+            .find(|e| e.id == b)
+            .unwrap()
+            .story_id = Some("e1".into());
+        let m = merge(&base, &ours, &theirs);
+        assert!(m.schedule.check().is_ok(), "{:?}", m.schedule.check());
+        let with: Vec<&str> = m
+            .schedule
+            .elements
+            .iter()
+            .filter(|e| e.story_id.as_deref() == Some("e1"))
+            .map(|e| e.name.as_str())
+            .collect();
+        assert_eq!(with, ["RADIO"]);
+        assert!(
+            m.fallbacks.iter().any(|f| f.contains("WALKIE")),
+            "{:?}",
+            m.fallbacks
+        );
+    }
 
     /// Decision 251: the id is the file's; a merge keeps ours, else theirs, else the base's.
     #[test]

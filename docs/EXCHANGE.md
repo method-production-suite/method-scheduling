@@ -326,7 +326,7 @@ whole and never negative; dates are `YYYY-MM-DD`.
 | `summary` | optional | The scene's summary |
 | `color` | optional | The scene's colour, `#RRGGBB` |
 | `act` | optional | The TV act it is in, such as `ACT ONE`: the last act opened before it, none after an End of Act |
-| `tags` | optional | Breakdown tags (entry 253; Storyteller's decision 31): `[{"id", "category", "name", "quantity"?}]`. `id`: 1 to 64 ASCII letters, digits, `-` and `_`, unique in the file and the same across renames. `category` and `name`: 1 to 100 characters, no line breaks. `quantity`: 2 to 9999, left out when 1. Cast stays in `cast` and `nonspeaking` |
+| `tags` | optional | Breakdown tags (entry 253; Storyteller's decision 31): `[{"id", "category", "name", "quantity"?}]`. `id`: the element's id, 1 to 64 ASCII letters, digits, `-` and `_` (Storyteller writes `e` and a number), one per element and repeated in each scene that tags it, the same across renames and never reused. `category` and `name`: 1 to 100 characters, no line breaks. `quantity`: 2 to 9999, left out when 1; a quantity out of range is ignored and the tag kept. Cast stays in `cast` and `nonspeaking` |
 
 ## Script scenes: how Method Schedule reads them
 
@@ -352,8 +352,9 @@ whole and never negative; dates are `YYYY-MM-DD`.
   id, the element of its name in its category (entry 228's usual names map to ours) takes
   the id if it has none; else a new element is made with it. `quantity` sets the element's
   quantity on the sheet when it is new there or still at 1, never over one set by hand.
-  A bad tag is skipped and counted in the import's notice; a cast tag is skipped. A
-  re-import adds tags and never takes one off.
+  A tag with a bad `id`, `category` or `name` is skipped and counted in the import's
+  notice; a cast tag is skipped. A re-import adds tags and never takes one off, and
+  Storyteller's name wins: an element renamed here gets Storyteller's name back.
 - `source_hash` is compared with the last import's to say "this script is already in".
 - The first import of a file into a new schedule takes its `title` as the schedule's, as
   the Fountain import does; re-importing it is a script revision (entry 91).
