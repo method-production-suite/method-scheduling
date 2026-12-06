@@ -1803,6 +1803,16 @@ impl M<'_> {
                 "board ID lock",
                 |v| on_off(*v)
             ),
+            story_id: merge_field!(
+                cx,
+                k,
+                w,
+                (b, o, t),
+                story_id,
+                "story_id",
+                "Storyteller id",
+                |v| v.as_deref().map_or("none".to_string(), quoted)
+            ),
             exclude_from_board: merge_field!(
                 cx,
                 k,

@@ -59,7 +59,7 @@ fn pick_script<R: Runtime>(
     title: &str,
 ) -> Option<std::path::PathBuf> {
     let exts: &[&str] = if tags {
-        &["fdx"]
+        &["fdx", "mscenes"]
     } else {
         &["fountain", "fdx", "mscenes"]
     };
@@ -69,7 +69,7 @@ fn pick_script<R: Runtime>(
         .set_title(title)
         .add_filter(
             if tags {
-                "Tagged script (.fdx)"
+                "Tagged script (.fdx, .mscenes)"
             } else {
                 "Screenplay"
             },

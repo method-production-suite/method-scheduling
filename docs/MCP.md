@@ -372,12 +372,13 @@ sub-board, Main, the Cast category and our default categories after it, decision
 entry 62) in a new file. The file must be `.mtsc` and must
 not exist; nothing is ever replaced. Returns `board` and `sub_board`.
 
-**`import_script`** `{path, revision, script, category?, tags?, lines_per_page?}`: a Fountain (`.fountain`) or
-Final Draft (`.fdx`) file inside the roots, as the app's Import Script brings it in: one
+**`import_script`** `{path, revision, script, category?, tags?, lines_per_page?}`: a Fountain (`.fountain`),
+Final Draft (`.fdx`) or Method Storyteller (`.mscenes`) file inside the roots, as the app's Import Script brings it in: one
 sheet per scene at the end of every board's Boneyard, with the speaking characters as
 elements of `category` (by default the cast category, whatever it is called; created
-when missing; matched by name, new names created). With `tags` true (`.fdx` only), each
-scene's production tags come in too, as elements in categories of the same names (a
+when missing; matched by name, new names created). With `tags` true (`.fdx` and `.mscenes`), each
+scene's production tags come in too (a `.mscenes` file's by their Storyteller ids first,
+decisions.md, entry 253), as elements in categories of the same names (a
 tag category called Cast or Cast Members is the cast; others are created when missing;
 decisions.md, IMP-04). A Fountain script is paginated at `lines_per_page` lines a page,
 40 to 70, default 56 (7 lines an eighth; decision 195); a Final Draft file keeps its own

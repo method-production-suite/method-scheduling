@@ -79,16 +79,24 @@ pub struct SceneExtra {
 }
 
 /// A tagged item in a script: an element to be, and the name of its category.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ImportedTag {
     pub category: String,
     pub name: String,
+    /// Storyteller's id for the tag (decision 253): matched before the name, so a rename
+    /// there renames the element here. `None` from an `.fdx` file.
+    pub id: Option<String>,
+    /// How many the scene needs (12 extras), when more than one.
+    pub quantity: Option<u32>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ImportedScript {
     pub title: Option<String>,
     pub scenes: Vec<ImportedScene>,
+    /// Tags the reader skipped as malformed (a `.mscenes` file's; decision 253), for the
+    /// import's notice.
+    pub skipped_tags: usize,
 }
 
 /// Parses Fountain text at [`LINES_PER_PAGE`]. Never fails: anything unrecognized is
@@ -111,6 +119,7 @@ pub fn parse_with(text: &str, lines_per_page: u32) -> ImportedScript {
     let mut out = ImportedScript {
         title,
         scenes: Vec::new(),
+        skipped_tags: 0,
     };
     let mut pos: u32 = 0; // lines used so far
     let mut first_element = true;

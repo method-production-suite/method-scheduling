@@ -2194,3 +2194,47 @@ fn a_write_gives_the_schedule_an_id() {
     let again = method_schedule_format::from_str(&String::from_utf8(f.bytes(p)).unwrap()).unwrap();
     assert_eq!(again.id, Some(id));
 }
+
+/// Decision 253: a `.mscenes` file is read as one (not as Fountain), and with `tags` its
+/// breakdown tags tag the new sheets, the elements keeping Storyteller's ids.
+#[test]
+fn storyteller_scenes_and_their_tags_import() {
+    let mut f = Fixture::new("mcp-mscenes", false);
+    let file = json!({
+        "format": "method-script-scenes", "version": 1, "title": "ZTEST",
+        "scenes": [{
+            "index": 1, "number": "4", "heading": "EXT. RIDGE - DAY", "page": "2",
+            "eighths": 12, "cast": ["MARA"],
+            "tags": [
+                {"id": "t-1", "category": "Hand props", "name": "RADIO"},
+                {"id": "t-2", "category": "Background", "name": "HIKERS", "quantity": 12}
+            ]
+        }]
+    });
+    std::fs::write(f.root.join("ridge.mscenes"), file.to_string()).unwrap();
+    let made = f.ok("new_schedule", json!({"path": "ridge.mtsc"}));
+    let plain = f.ok(
+        "import_script",
+        json!({"path": "ridge.mtsc", "revision": made["revision"], "script": "ridge.mscenes"}),
+    );
+    assert_eq!(
+        plain["eighths"], 12,
+        "Storyteller's length, not a Fountain guess"
+    );
+    let rev = f.rev("ridge.mtsc");
+    f.ok(
+        "import_script",
+        json!({"path": "ridge.mtsc", "revision": rev, "script": "ridge.mscenes", "tags": true}),
+    );
+    let s = method_schedule_format::from_str(&String::from_utf8(f.bytes("ridge.mtsc")).unwrap())
+        .unwrap();
+    let radio = s.elements.iter().find(|e| e.name == "RADIO").unwrap();
+    assert_eq!(radio.story_id.as_deref(), Some("t-1"));
+    let hikers = s.elements.iter().find(|e| e.name == "HIKERS").unwrap();
+    let tagged = s
+        .sheets
+        .iter()
+        .find(|h| h.elements.contains(&hikers.id))
+        .unwrap();
+    assert_eq!(tagged.quantity(hikers.id).0, 12);
+}

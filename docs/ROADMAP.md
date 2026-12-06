@@ -61,6 +61,10 @@ saying it hasn't been tested by a person yet. The Windows hand checks (the same 
 Linux's, plus SmartScreen on the unsigned installer) wait until the owner says otherwise.
 
 **Decisions** (each with a recommendation; reversible ones are built on it)
+- **Breakdown tags from Storyteller** (D253): **decided by the owner** (2026-12-05, through
+  MOrg): "Yes, build it (Recommended)". `.mscenes` tags come in with Import Script with Tags,
+  and each element keeps its Storyteller id so a rename there renames it here. Files with one
+  don't open in 0.9.0 or earlier.
 - **A schedule's own id** (D251): **decided by the owner** (2026-12-05, through MOrg): "Yes,
   add the id (Recommended)". Made on a schedule's first save, new on Save As; calendar exports
   key on it. Files with one don't open in 0.9.0 or earlier.

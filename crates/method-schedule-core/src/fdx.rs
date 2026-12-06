@@ -256,7 +256,11 @@ impl TagData {
                 let Some(sc) = out.scenes.get_mut(*scene) else {
                     continue;
                 };
-                let tag = ImportedTag { category, name };
+                let tag = ImportedTag {
+                    category,
+                    name,
+                    ..ImportedTag::default()
+                };
                 let seen = sc.tags.iter().any(|t| {
                     t.category.eq_ignore_ascii_case(&tag.category)
                         && t.name.eq_ignore_ascii_case(&tag.name)

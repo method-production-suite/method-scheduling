@@ -392,6 +392,7 @@ time has none. The call sheet lists them (CALLSHEET.md).
 | `name` | string | | Unique within its category, ignoring case. |
 | `board_id` | string | none | Cast numbers and the like; letters allowed. Unique within the category. |
 | `board_id_locked` | boolean | `false` | |
+| `story_id` | string | none | The id Method Storyteller gave the breakdown tag this element came from (decisions.md, entry 253): 1 to 64 ASCII letters, digits, `-` and `_`, on one element at most. A later import matches it first, so a rename in Storyteller renames the element. Left out when none, so older files read and write back byte for byte; an older Method Schedule refuses a file that has one. |
 | `exclude_from_board` | boolean | its category's `exclude_from_board` | Leaves this element off the board: no ID on strips or the one-line, never a conflict. Its own setting decides (decision 120). Left out when it matches its category's setting, so a missing key means the category's: a file from before, where a category's switch left all its elements off, reads the same and writes back byte for byte; an element back on the board in such a category writes `false`. |
 | `rules` | [rules](#rules) | all default | |
 | `notes` | string | `""` | |

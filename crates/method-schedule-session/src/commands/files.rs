@@ -164,19 +164,26 @@ pub fn load_layouts_bytes(s: &mut Session, bytes: &[u8]) -> CmdResult<String> {
     })
 }
 
-/// A script read with its production tags: only from an `.fdx` file (by `name`'s
-/// extension), refused in words otherwise.
+/// A script read with its production tags: from an `.fdx` file or Storyteller's
+/// `.mscenes` (decision 253), by `name`'s extension; refused in words otherwise.
 pub fn tagged_script(name: &str, bytes: &[u8]) -> CmdResult<ImportedScript> {
-    let fdx_file = Path::new(name)
-        .extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case("fdx"));
-    if !fdx_file {
-        return Err("Production tags come only from .fdx files.".to_string());
+    let ext = |x: &str| {
+        Path::new(name)
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case(x))
+    };
+    let (fdx_file, scenes_file) = (ext("fdx"), ext(method_schedule_format::mscenes::EXTENSION));
+    if !fdx_file && !scenes_file {
+        return Err("Production tags come only from .fdx and .mscenes files.".to_string());
     }
     let text =
         std::str::from_utf8(bytes).map_err(|_| "The script is not UTF-8 text.".to_string())?;
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-    method_schedule_core::fdx::parse_with_tags(text).map_err(upper)
+    if scenes_file {
+        method_schedule_format::mscenes::parse(text)
+    } else {
+        method_schedule_core::fdx::parse_with_tags(text).map_err(upper)
+    }
 }
 
 /// Import Script with Tags: the scenes with their production tags into the Boneyard, as
@@ -189,8 +196,13 @@ pub fn import_tagged(s: &mut Session, script: &ImportedScript) -> CmdResult<Stri
             .map(|v| v.len())
             .map_err(upper)
     })?;
+    let skipped = match script.skipped_tags {
+        0 => String::new(),
+        1 => " 1 tag couldn't be read and was left out.".to_string(),
+        n => format!(" {n} tags couldn't be read and were left out."),
+    };
     Ok(format!(
-        "Added {added} {} to the Boneyard, with {tags} production {}.",
+        "Added {added} {} to the Boneyard, with {tags} production {}.{skipped}",
         if added == 1 { "scene" } else { "scenes" },
         if tags == 1 { "tag" } else { "tags" }
     ))
