@@ -228,14 +228,15 @@ pub struct Availability {
     pub add: Vec<RedFlagDates>,
 }
 
-/// The flags available dates are kept as: the element's hard ones of the Unavailable type.
-/// Soft flags and other types are the person's own, and never touched.
+/// The flags available dates are kept as: the element's hard ones of the Unavailable type
+/// with no note. Soft flags, other types and any with a note were made for a reason of their
+/// own, and are never touched.
 pub fn limits(s: &Schedule, element: ElementId) -> Vec<&crate::model::RedFlag> {
     let kind = unavailable(s);
     s.element(element).map_or(Vec::new(), |e| {
         e.red_flags
             .iter()
-            .filter(|f| f.hard && Some(f.kind) == kind)
+            .filter(|f| f.hard && Some(f.kind) == kind && f.note.trim().is_empty())
             .collect()
     })
 }
@@ -254,7 +255,7 @@ fn unavailable(s: &Schedule) -> Option<RedFlagTypeId> {
 }
 
 /// What it takes for `element` to be available on `runs` alone; no runs at all is any date.
-/// A flag already right stays, with its note; when the flags already say just this, nothing
+/// A flag already right stays; when the flags already say just this, nothing
 /// changes.
 pub fn plan_available(
     s: &Schedule,
@@ -433,30 +434,37 @@ mod tests {
         };
         let soft = add(&mut s, kind, on("2027-05-05"), false, "would rather not");
         let trip = add(&mut s, travel, on("2027-05-02"), true, "flies in");
-        let old = add(&mut s, kind, on("2027-06-01"), true, "school");
-        let end = add(
+        // A plain flag is offered for replacing; the same kind with a note never is, even
+        // where it says what the dates say.
+        let old = add(&mut s, kind, on("2027-06-01"), true, " ");
+        let school = add(&mut s, kind, on("2027-06-02"), true, "school");
+        let job = add(
             &mut s,
             kind,
             RedFlagDates::NotAfter(d("2027-05-20")),
             true,
             "another job",
         );
+        let theirs: Vec<RedFlag> = [soft, trip, school, job]
+            .iter()
+            .map(|id| s.red_flag(*id).unwrap().1.clone())
+            .collect();
         let may = [(Some(d("2027-05-03")), Some(d("2027-05-20")))];
         let change = set_available(&mut s, ann, &may).unwrap();
         assert_eq!(change.remove, [old]);
-        assert_eq!(change.add, [RedFlagDates::NotBefore(d("2027-05-03"))]);
-        s.check().unwrap();
-        let ids: Vec<RedFlagId> = s
-            .element(ann)
-            .unwrap()
-            .red_flags
-            .iter()
-            .map(|f| f.id)
-            .collect();
         assert_eq!(
-            ids[..3],
-            [soft, trip, end],
-            "its own flags alone, notes and all"
+            change.add,
+            [
+                RedFlagDates::NotBefore(d("2027-05-03")),
+                RedFlagDates::NotAfter(d("2027-05-20"))
+            ]
+        );
+        s.check().unwrap();
+        let left = |s: &Schedule| s.element(ann).unwrap().red_flags[..4].to_vec();
+        assert_eq!(
+            left(&s),
+            theirs,
+            "its own flags alone, the rest as they were"
         );
         assert_eq!(
             available(&limits(&s, ann).iter().map(|f| f.dates).collect::<Vec<_>>()),
@@ -471,7 +479,7 @@ mod tests {
         assert_eq!(s, before);
         set_available(&mut s, ann, &[]).unwrap();
         assert!(limits(&s, ann).is_empty());
-        assert_eq!(s.element(ann).unwrap().red_flags.len(), 2);
+        assert_eq!(s.element(ann).unwrap().red_flags, theirs);
         // A schedule without the type gets it.
         let mut bare = Schedule::new("T");
         let bo = bare.add_element(bare.cast().unwrap(), "BO").unwrap();

@@ -231,6 +231,8 @@ pub struct AvailableDto {
     pub text: String,
     /// The red flags there now leave no date at all.
     pub none: bool,
+    /// The element's other red flags, in words: they rule dates out too, and stay.
+    pub kept: Vec<String>,
 }
 
 /// What setting them would do: red flags added and taken off, in words.
@@ -256,6 +258,13 @@ pub fn available_dates(s: &Schedule, element: u32) -> EditResult<AvailableDto> {
         name: s.element(el).map(|e| e.name.clone()).unwrap_or_default(),
         text: runs.iter().map(run_text).collect::<Vec<_>>().join("\n"),
         none: runs.is_empty(),
+        kept: s.element(el).map_or(Vec::new(), |e| {
+            e.red_flags
+                .iter()
+                .filter(|f| !limits(s, el).iter().any(|x| x.id == f.id))
+                .map(|f| format!("{} ({})", f.dates.text(), flag_text(s, f)))
+                .collect()
+        }),
     })
 }
 
@@ -269,10 +278,7 @@ pub fn preview_available(s: &Schedule, element: u32, text: &str) -> EditResult<A
             .remove
             .iter()
             .filter_map(|id| s.red_flag(*id))
-            .map(|(_, f)| match f.note.trim() {
-                "" => f.dates.text(),
-                note => format!("{} ({note})", f.dates.text()),
-            })
+            .map(|(_, f)| f.dates.text())
             .collect(),
     })
 }
@@ -974,7 +980,15 @@ mod tests {
             ]
         );
         set_available(&mut s, mara, t).unwrap();
-        assert_eq!(available_dates(&s, mara).unwrap().text, t);
+        let shown = available_dates(&s, mara).unwrap();
+        assert_eq!(shown.text, t);
+        // Her fitting's flag is for a reason of its own: it stays, and the dialog says so.
+        assert_eq!(shown.kept.len(), had);
+        assert!(
+            shown.kept[0].contains("2027-04-28") && shown.kept[0].contains("Weather gear fitting"),
+            "{:?}",
+            shown.kept
+        );
         assert!(preview_available(&s, mara, t).unwrap().add.is_empty());
         set_available(&mut s, mara, "").unwrap();
         assert_eq!(available_dates(&s, mara).unwrap().text, "");
