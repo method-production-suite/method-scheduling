@@ -201,6 +201,14 @@ struct ReportArgs {
     format: String,
 }
 
+/// Export Calendar's arguments: the sub-board, and a person for their own calendar.
+#[derive(Deserialize)]
+struct CalendarArgs {
+    sub_board: u32,
+    #[serde(default)]
+    person: Option<u32>,
+}
+
 #[derive(Deserialize)]
 struct CallSheetArgs {
     sub_board: u32,
@@ -542,9 +550,9 @@ impl Host {
                     reply(Ok(Downloads::one(d.name, d.bytes)))
                 }
                 "export_calendar" => {
-                    let r: SubArg = args(command, a)?;
+                    let r: CalendarArgs = args(command, a)?;
                     let state = need()?;
-                    let d = files::calendar_download(&state.lock(), r.sub_board)?;
+                    let d = files::calendar_download(&state.lock(), r.sub_board, r.person, None)?;
                     reply(Ok(Downloads::one(d.name, d.bytes)))
                 }
                 "export_call_sheet" => {

@@ -65,11 +65,31 @@ pub fn budget_download(s: &Session, sub_board: u32) -> CmdResult<Download> {
     })
 }
 
-/// Export Calendar: the shoot days of sub-board `sub_board` as an `.ics` file.
-pub fn calendar_download(s: &Session, sub_board: u32) -> CmdResult<Download> {
-    let text = calendar_text(s.schedule(), sub_board, crate::clock::wall_ms())?;
+/// Export Calendar: the shoot days of sub-board `sub_board`, or the days element `person`
+/// works (decision 252), as an `.ics` file. `earlier` is the file it replaces, if the host
+/// read one: its days gone from this export come back cancelled.
+pub fn calendar_download(
+    s: &Session,
+    sub_board: u32,
+    person: Option<u32>,
+    earlier: Option<&str>,
+) -> CmdResult<Download> {
+    let text = calendar_text(
+        s.schedule(),
+        sub_board,
+        person,
+        crate::clock::wall_ms(),
+        earlier,
+    )?;
+    let who = person
+        .and_then(|el| {
+            s.schedule()
+                .element(method_schedule_core::model::ElementId(el))
+        })
+        .map(|e| format!(" - {}", crate::export::safe_file_stem(&e.name)))
+        .unwrap_or_default();
     Ok(Download {
-        name: format!("{} - Shoot Days.ics", file_stem(s)),
+        name: format!("{} - Shoot Days{who}.ics", file_stem(s)),
         bytes: text.into_bytes(),
     })
 }

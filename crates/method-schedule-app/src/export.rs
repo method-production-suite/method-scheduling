@@ -132,29 +132,63 @@ pub async fn export_report<R: Runtime>(
     )
 }
 
-/// Export Calendar: the sub-board's shoot days as an `.ics` file, where a Save dialog says.
+/// Export Calendar: the sub-board's shoot days, or the days `person` works (decision 252),
+/// as an `.ics` file where a Save dialog says. Saving over an earlier export reads it
+/// first, so the days gone since come back cancelled and leave the calendars that imported
+/// them.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn export_calendar<R: Runtime>(
     window: WebviewWindow<R>,
     state: Doc,
     sub_board: u32,
+    person: Option<u32>,
 ) -> CmdResult<ExportOutcome> {
-    let (d, dir, open) = {
+    // Made once before the dialog for its name and its errors (no start date, say).
+    let (name, dir, open) = {
         let s = state.lock();
-        let d = method_schedule_session::commands::files::calendar_download(&s, sub_board)?;
+        let d = method_schedule_session::commands::files::calendar_download(
+            &s, sub_board, person, None,
+        )?;
         let (dir, _, open) = place(&s);
-        (d, dir, open)
+        (d.name, dir, open)
     };
-    save_dialog(
-        &window,
-        "Export calendar",
-        "Calendar file",
-        "ics",
-        d.name,
-        dir,
-        open.as_deref(),
-        &d.bytes,
-    )
+    let mut dialog = window
+        .dialog()
+        .file()
+        .set_title("Export calendar")
+        .add_filter("Calendar file", &["ics"])
+        .set_file_name(name)
+        .set_parent(&window);
+    if let Some(d) = dir {
+        dialog = dialog.set_directory(d);
+    }
+    let Some(picked) = dialog.blocking_save_file() else {
+        return Ok(ExportOutcome::default());
+    };
+    let path = with_extension(picked.into_path().map_err(|e| e.to_string())?, "ics");
+    let earlier = earlier_calendar(&path);
+    let bytes = {
+        let s = state.lock();
+        method_schedule_session::commands::files::calendar_download(
+            &s,
+            sub_board,
+            person,
+            earlier.as_deref(),
+        )?
+        .bytes
+    };
+    let file = write_export(open.as_deref(), &path, &bytes)?;
+    Ok(ExportOutcome {
+        done: true,
+        file: Some(file),
+    })
+}
+
+/// The calendar file at `path` an export is about to replace, when there is one that reads
+/// as text: a plain file within the size limit. Anything else is no earlier export.
+fn earlier_calendar(path: &Path) -> Option<String> {
+    let bytes = crate::safety::read_limited(path).ok()?;
+    String::from_utf8(bytes).ok()
 }
 
 /// Export for Budget: the exchange file (docs/EXCHANGE.md) with today's date and the

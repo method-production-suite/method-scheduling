@@ -88,10 +88,59 @@ export async function exportReport(report, say, sub, where) {
   }
 }
 
-/** File > Export Calendar: the shoot days of sub-board `sub` as an .ics file. */
-export async function exportCalendar(say, sub) {
+/** The cast who work on sub-board `sub`: [id, name, hint] rows, by board ID. */
+async function castOn(sub) {
+  const all = await invoke('elements_view', { sub_board: sub, category: null, header: null });
+  const cast = (all.categories || []).find((c) => c.built_in);
+  if (!cast) return [];
+  const view = await invoke('elements_view', { sub_board: sub, category: cast.id, header: null });
+  return (view.elements || [])
+    .filter((e) => e.days > 0)
+    .map((e) => [String(e.id), e.board_id ? `${e.board_id}. ${e.name}` : e.name, `${e.days} ${e.days === 1 ? 'day' : 'days'}`]);
+}
+
+/** Asks whose days: the company's, or one cast member's. Resolves with null (cancelled),
+ * '' (the company) or an element id as text. */
+function askWho(people, where) {
+  return customDialog((close) => {
+    const form = el('form', { class: 'ex-form', attrs: { 'aria-labelledby': 'cal-title' } });
+    const options = [['', 'Every shoot day', 'The company call and wrap, every scene.'], ...people];
+    form.append(el('fieldset', { class: 'ex-group' }, el('legend', { text: 'Whose days' }), ...radios('cal-who', options, '')));
+    const done = () => {
+      const c = form.querySelector('input[name="cal-who"]:checked');
+      close(c ? c.value : '');
+    };
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      done();
+    });
+    const cancel = el('button', { class: 'btn', text: 'Cancel', attrs: { type: 'button' }, on: { click: () => close(null) } });
+    const ok = el('button', { class: 'btn btn-primary', text: 'Export…', attrs: { type: 'button', id: 'cal-ok', 'data-autofocus': true }, on: { click: done } });
+    return el(
+      'div',
+      { class: 'modal', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'cal-title' } },
+      el('h2', { class: 'modal-title', text: 'Export Calendar', attrs: { id: 'cal-title' } }),
+      el('p', {
+        class: 'modal-message',
+        text: `From ${where}. A person's calendar has only their days, at their own call and wrap. Save over an earlier export to cancel the days gone since.`,
+      }),
+      form,
+      el('div', { class: 'modal-actions' }, cancel, ok),
+    );
+  });
+}
+
+/**
+ * File > Export Calendar: asks whose days, then exports sub-board `sub`'s shoot days (or
+ * that person's) as an .ics file; `where` names the sub-board.
+ */
+export async function exportCalendar(say, sub, where) {
   try {
-    const out = await invoke('export_calendar', { sub_board: sub });
+    const who = await askWho(await castOn(sub), where || 'this sub-board');
+    if (who === null) return;
+    const args = { sub_board: sub };
+    if (who !== '') args.person = Number(who);
+    const out = await invoke('export_calendar', args);
     if (out && out.done) say(`Saved the shoot days to ${out.file}.`);
   } catch (e) {
     say(e, true);

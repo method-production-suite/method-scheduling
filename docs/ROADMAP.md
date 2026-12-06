@@ -290,14 +290,15 @@ year's announcement (D244, 2026-11-05).
 
 Done: shoot days to a calendar (D250, 2026-12-05). File > Export Calendar, `method-schedule ics`
 and the MCP's `calendar_ics` write one event per dated shoot day from call to wrap, in UTC where
-the location is on the map, through `method-ical` from `method-libs`.
+the location is on the map, through `method-ical` from `method-libs`. Each person's own calendar and cancelled days (D252,
+2026-12-05): Export Calendar asks whose days; saving over an earlier export cancels the days
+gone since.
 
 Next, with shared code from craft-libs (SUITE-STANDARDS.md section 9, 2026-12-05). Schedule
 is a Tauri app, so only crates with no egui, `craft-host` or `craft-ui` underneath:
 
 | Item | Size | Refs |
 |---|---|---|
-| **Shoot days to a calendar, per person**: a file for each cast member with their own call and wrap (D231), from the company export (D250) | S | D231, D250 |
 | **CSV through `craft-csv`**: our exports already write CSV (`method-schedule-format/src/export/csv.rs`); move the writer onto `craft-csv` once it is in `method-libs`, keeping every export's bytes the same (the export tests hold them). Its reader (encoding detection, delimiter sniffing) is there for a list import when one comes | S | section 9 |
 | **Spreadsheets through `craft-xlsx`** (pulled at the suite rev): our own writer (`export/xlsx.rs`) keeps its promises (text never a formula, real dates, cached totals, the same bytes each time). Check `craft-xlsx`'s writer against them; move over only if it keeps all of them, and use its reader for importing a spreadsheet either way. Its dependencies (`craft-opc`, `craft-drawingml`, `craft-sheet`, `craft-xml`) checked for egui and `craft-host` first, and `deny.toml` given craft-libs under `allow-git` | M | section 9 |
 

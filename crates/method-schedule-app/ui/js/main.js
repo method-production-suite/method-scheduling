@@ -1980,7 +1980,7 @@ const COMMANDS = {
   'file.import_script': () => apply(invoke('import_script')),
   'file.export': () => exportReport(state.tab === 'reports' ? EXPORTABLE[reports.kind()] || null : null, say, state.subBoard, whereText()),
   'file.export_budget': () => exportBudget(say, state.subBoard),
-  'file.export_calendar': () => exportCalendar(say, state.subBoard),
+  'file.export_calendar': () => exportCalendar(say, state.subBoard, whereText()),
   'file.print': () => printReport(false),
   'file.save_pdf': () => printReport(true),
   'file.what_changed': () => whatChanged('file', say, null, (h) => goToHit(h, { keepFocus: false })),

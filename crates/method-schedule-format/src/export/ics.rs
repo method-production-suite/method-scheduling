@@ -17,9 +17,9 @@ use method_ical::fold;
 use method_ical::values::{
     at_midnight, escape_text, format_date, format_local, format_utc, to_timestamp,
 };
-use method_schedule_core::model::{BoardId, Error, Schedule, SubBoardId};
+use method_schedule_core::model::{BoardId, ElementId, Error, Schedule, SubBoardId};
 use method_schedule_core::plan::clock_text;
-use method_schedule_core::shoot_calendar::{shoot_days, ShootDay};
+use method_schedule_core::shoot_calendar::{person_days, shoot_days, ShootDay};
 use method_schedule_core::{Date, Eighths};
 
 /// The product line every file carries.
@@ -37,6 +37,37 @@ pub struct CalendarInfo<'a> {
     pub key: &'a str,
     /// When the file was made: seconds since 1970-01-01T00:00:00Z.
     pub stamp: i64,
+    /// For one person's calendar (decision 231): their element's id and name.
+    pub person: Option<(u32, &'a str)>,
+    /// The key this schedule's events had before it had an id of its own (its title's hash
+    /// and the board), when it has one now: an earlier export made then is still ours, so
+    /// its days are cancelled and the new ones take their place (decision 252).
+    pub earlier_key: Option<&'a str>,
+}
+
+impl CalendarInfo<'_> {
+    /// What every `UID` of this calendar starts with: the schedule's key, then the
+    /// person's element for a person's calendar. Kept apart so a company calendar and a
+    /// person's never cancel each other's events.
+    pub fn family(&self) -> String {
+        Self::family_of(self.key, self.person)
+    }
+
+    fn family_of(key: &str, person: Option<(u32, &str)>) -> String {
+        match person {
+            Some((el, _)) => format!("{key}-p{el}-day"),
+            None => format!("{key}-day"),
+        }
+    }
+
+    /// Every family an earlier export of this calendar may have used.
+    fn families(&self) -> Vec<String> {
+        let mut out = vec![self.family()];
+        if let Some(k) = self.earlier_key.filter(|k| *k != self.key) {
+            out.push(Self::family_of(k, self.person));
+        }
+        out
+    }
 }
 
 fn naive(d: Date) -> NaiveDate {
@@ -133,10 +164,14 @@ fn description(d: &ShootDay) -> String {
 /// The calendar file for `days`.
 pub fn shoot_days_ics(info: &CalendarInfo<'_>, days: &[ShootDay]) -> String {
     let mut out = String::new();
-    let name = match info.sub_board {
+    let mut name = match info.sub_board {
         Some(sb) if !sb.trim().is_empty() => format!("{} ({})", info.title.trim(), sb.trim()),
         _ => info.title.trim().to_string(),
     };
+    if let Some((_, who)) = info.person {
+        name = format!("{name}: {}", who.trim());
+    }
+    let family = info.family();
     line(&mut out, "BEGIN", "VCALENDAR");
     line(&mut out, "VERSION", "2.0");
     line(&mut out, "PRODID", PRODID);
@@ -149,16 +184,16 @@ pub fn shoot_days_ics(info: &CalendarInfo<'_>, days: &[ShootDay]) -> String {
         line(
             &mut out,
             "UID",
-            &format!("{}-{}@method-schedule", info.key, d.key),
+            &format!("{family}{}@method-schedule", d.key),
         );
         line(&mut out, "DTSTAMP", &stamp);
         line(&mut out, "SEQUENCE", &sequence(info.stamp).to_string());
         times(&mut out, d);
-        text(
-            &mut out,
-            "SUMMARY",
-            &format!("{}: shoot day {} of {}", info.title.trim(), d.day, total),
-        );
+        let summary = match info.person {
+            Some((_, who)) => format!("{}: {}, shoot day {}", info.title.trim(), who.trim(), d.day),
+            None => format!("{}: shoot day {} of {}", info.title.trim(), d.day, total),
+        };
+        text(&mut out, "SUMMARY", &summary);
         let place = if d.address.is_empty() {
             d.locations.join(", ")
         } else {
@@ -178,6 +213,92 @@ pub fn shoot_days_ics(info: &CalendarInfo<'_>, days: &[ShootDay]) -> String {
     out
 }
 
+/// The most events of an earlier export a new one cancels.
+pub const MAX_CANCELLED: usize = 10_000;
+
+/// One event of an earlier export: its `UID` and the lines to cancel it with.
+struct Earlier {
+    uid: String,
+    lines: Vec<String>,
+}
+
+/// The events of `text`, an earlier export: for each, its `UID` and its `DTSTART`,
+/// `DTEND` and `SUMMARY` lines as written (unfolded). Anything else is skipped.
+fn earlier_events(text: &str) -> Vec<Earlier> {
+    let mut out = Vec::new();
+    let mut cur: Option<Earlier> = None;
+    for raw in method_ical::Lines::new(text) {
+        let Some(c) = method_ical::ContentLine::parse(&raw) else {
+            continue;
+        };
+        let name = c.name.to_ascii_uppercase();
+        match (name.as_str(), &mut cur) {
+            ("BEGIN", None) if c.value.eq_ignore_ascii_case("VEVENT") => {
+                cur = Some(Earlier {
+                    uid: String::new(),
+                    lines: Vec::new(),
+                });
+            }
+            ("END", Some(_)) if c.value.eq_ignore_ascii_case("VEVENT") => {
+                if let Some(e) = cur.take().filter(|e| !e.uid.is_empty()) {
+                    out.push(e);
+                }
+                if out.len() >= MAX_CANCELLED * 4 {
+                    break;
+                }
+            }
+            ("UID", Some(e)) => e.uid = c.value.clone(),
+            ("DTSTART" | "DTEND" | "SUMMARY", Some(e)) => e.lines.push(raw.clone()),
+            _ => {}
+        }
+    }
+    out
+}
+
+/// `new`, a calendar file from [`shoot_days_ics`], with the events of `earlier` (the
+/// export it replaces) that are this calendar's but are gone from `new` added back as
+/// cancelled (decision 252): a day taken off the schedule, or a day a person no longer
+/// works, leaves the calendars that imported it. Events of another calendar (another
+/// schedule, the company's or another person's) are left alone.
+pub fn with_cancellations(info: &CalendarInfo<'_>, new: &str, earlier: &str) -> String {
+    let families = info.families();
+    let ours = |uid: &str| {
+        families.iter().any(|family| {
+            uid.strip_prefix(family.as_str())
+                .and_then(|rest| rest.strip_suffix("@method-schedule"))
+                .is_some_and(|day| !day.is_empty() && day.bytes().all(|b| b.is_ascii_digit()))
+        })
+    };
+    let kept: std::collections::HashSet<String> =
+        earlier_events(new).into_iter().map(|e| e.uid).collect();
+    let mut seen = std::collections::HashSet::new();
+    let gone: Vec<Earlier> = earlier_events(earlier)
+        .into_iter()
+        .filter(|e| ours(&e.uid) && !kept.contains(&e.uid) && seen.insert(e.uid.clone()))
+        .take(MAX_CANCELLED)
+        .collect();
+    if gone.is_empty() {
+        return new.to_string();
+    }
+    let end = "END:VCALENDAR\r\n";
+    let body = new.strip_suffix(end).unwrap_or(new);
+    let mut out = body.to_string();
+    let stamp = format_utc(info.stamp);
+    for e in gone {
+        line(&mut out, "BEGIN", "VEVENT");
+        line(&mut out, "UID", &e.uid);
+        line(&mut out, "DTSTAMP", &stamp);
+        line(&mut out, "SEQUENCE", &sequence(info.stamp).to_string());
+        for l in &e.lines {
+            fold(&mut out, l);
+        }
+        line(&mut out, "STATUS", "CANCELLED");
+        line(&mut out, "END", "VEVENT");
+    }
+    out.push_str(end);
+    out
+}
+
 /// The part of each `UID` that keeps one schedule's events from another's: the schedule's
 /// own id (decision 251) and the board's. A file saved before it had an id keeps the hash
 /// of its whole title in its place, so its earlier exports still match until it is saved.
@@ -192,32 +313,51 @@ fn schedule_key(id: Option<&str>, title: &str, board: BoardId) -> String {
     }
 }
 
-/// The calendar file of a sub-board's dated shoot days, stamped `stamp` (seconds since
-/// 1970). The `UID`s key on a hash of the title, the board's id and each day break's id;
-/// the sub-board's name joins the calendar's when the schedule has more than one.
+/// The calendar file of a sub-board's dated shoot days, or of the days one person works
+/// (`person`, decision 252), stamped `stamp` (seconds since 1970). The `UID`s key on the
+/// schedule's id (or its title's hash), the board's id, the person's for theirs, and each
+/// day break's id; the sub-board's name joins the calendar's when the schedule has more
+/// than one. `earlier` is the export this one replaces, if any: its events gone from this
+/// one come back cancelled ([`with_cancellations`]).
 pub fn schedule_ics(
     s: &Schedule,
     board: BoardId,
     sub: SubBoardId,
+    person: Option<ElementId>,
     stamp: i64,
+    earlier: Option<&str>,
 ) -> Result<String, Error> {
-    let days = shoot_days(s, board, sub)?;
+    let (days, who) = match person {
+        Some(el) => {
+            let name = s
+                .element(el)
+                .map(|e| e.name.clone())
+                .ok_or_else(|| Error::Broken(format!("there is no element {}", el.0)))?;
+            (person_days(s, board, sub, el)?, Some((el.0, name)))
+        }
+        None => (shoot_days(s, board, sub)?, None),
+    };
     let several = s.boards.iter().map(|b| b.sub_boards.len()).sum::<usize>() > 1;
     let name = s
         .board(board)
         .and_then(|b| b.sub_boards.iter().find(|x| x.id == sub))
         .map(|x| x.name.clone())
         .unwrap_or_default();
-    // The title, hashed whole: the file keeps no id of its own. Each event adds its day
-    // break's id, which stays with the day however the board changes.
     let key = schedule_key(s.id.as_deref(), &s.title, board);
+    let legacy = s.id.as_ref().map(|_| schedule_key(None, &s.title, board));
     let info = CalendarInfo {
         title: &s.title,
         sub_board: several.then_some(name.as_str()),
         key: &key,
         stamp,
+        person: who.as_ref().map(|(el, n)| (*el, n.as_str())),
+        earlier_key: legacy.as_deref(),
     };
-    Ok(shoot_days_ics(&info, &days))
+    let text = shoot_days_ics(&info, &days);
+    Ok(match earlier {
+        Some(old) => with_cancellations(&info, &text, old),
+        None => text,
+    })
 }
 
 #[cfg(test)]
@@ -246,6 +386,8 @@ mod tests {
             sub_board: None,
             key: "abc-123",
             stamp: 1_796_000_000,
+            person: None,
+            earlier_key: None,
         }
     }
 
@@ -295,7 +437,10 @@ mod tests {
         assert!(ics.split("\r\n").all(|l| l.len() <= 75));
         assert_eq!(
             values(&ics, "UID"),
-            ["abc-123-101@method-schedule", "abc-123-102@method-schedule"]
+            [
+                "abc-123-day101@method-schedule",
+                "abc-123-day102@method-schedule"
+            ]
         );
         // 1_796_000_000 is 479,573 whole minutes after 2026-01-01; a later export outranks it.
         assert_eq!(values(&ics, "SEQUENCE"), ["479573"; 2]);
@@ -350,6 +495,98 @@ mod tests {
             let ics = shoot_days_ics(&info(), &[d]);
             assert!(values(&ics, "DESCRIPTION")[0].contains(text), "{text}");
         }
+    }
+
+    #[test]
+    fn a_persons_calendar_has_their_name_and_its_own_uids() {
+        let who = CalendarInfo {
+            person: Some((7, "ANN")),
+            ..info()
+        };
+        let ics = shoot_days_ics(&who, &[day(1, "2027-04-12")]);
+        assert_eq!(values(&ics, "UID"), ["abc-123-p7-day101@method-schedule"]);
+        assert_eq!(
+            values(&ics, "SUMMARY"),
+            ["Field Station: ANN\\, shoot day 1"]
+        );
+        assert_eq!(values(&ics, "X-WR-CALNAME"), ["Field Station: ANN"]);
+    }
+
+    #[test]
+    fn days_gone_since_the_earlier_export_come_back_cancelled() {
+        let earlier = shoot_days_ics(&info(), &[day(1, "2027-04-12"), day(2, "2027-04-13")]);
+        let later = CalendarInfo {
+            stamp: 1_796_000_600,
+            ..info()
+        };
+        let new = shoot_days_ics(&later, &[day(2, "2027-04-14")]);
+        let out = with_cancellations(&later, &new, &earlier);
+        assert!(out.ends_with("END:VCALENDAR\r\n"));
+        assert_eq!(
+            values(&out, "UID"),
+            [
+                "abc-123-day102@method-schedule",
+                "abc-123-day101@method-schedule"
+            ]
+        );
+        assert_eq!(values(&out, "STATUS"), ["CANCELLED"]);
+        // The cancelled day keeps its times and outranks the earlier export.
+        assert_eq!(values(&out, "DTSTART")[1], "20270412T070000");
+        assert_eq!(values(&out, "SEQUENCE"), ["479583"; 2]);
+        // Exporting again over that file cancels nothing new and nothing twice.
+        let again = with_cancellations(&later, &new, &out);
+        assert_eq!(values(&again, "STATUS"), ["CANCELLED"]);
+        // Nothing gone: the new file as it is.
+        assert_eq!(with_cancellations(&later, &new, &new), new);
+    }
+
+    #[test]
+    fn days_exported_before_the_schedule_had_an_id_are_replaced() {
+        let before = CalendarInfo {
+            key: "titlehash-1",
+            ..info()
+        };
+        let earlier = shoot_days_ics(&before, &[day(1, "2027-04-12")]);
+        let now = CalendarInfo {
+            key: "0123456789abcdef0123456789abcdef-1",
+            earlier_key: Some("titlehash-1"),
+            ..info()
+        };
+        let new = shoot_days_ics(&now, &[day(1, "2027-04-12")]);
+        let out = with_cancellations(&now, &new, &earlier);
+        assert_eq!(
+            values(&out, "UID"),
+            [
+                "0123456789abcdef0123456789abcdef-1-day101@method-schedule",
+                "titlehash-1-day101@method-schedule"
+            ]
+        );
+        assert_eq!(values(&out, "STATUS"), ["CANCELLED"]);
+    }
+
+    #[test]
+    fn another_calendars_events_are_never_cancelled() {
+        let company = shoot_days_ics(&info(), &[day(1, "2027-04-12")]);
+        let ann = CalendarInfo {
+            person: Some((7, "ANN")),
+            ..info()
+        };
+        let other = CalendarInfo {
+            key: "zzz-9",
+            ..info()
+        };
+        let empty_ann = shoot_days_ics(&ann, &[]);
+        assert_eq!(with_cancellations(&ann, &empty_ann, &company), empty_ann);
+        let empty_other = shoot_days_ics(&other, &[]);
+        assert_eq!(
+            with_cancellations(&other, &empty_other, &company),
+            empty_other
+        );
+        // Text that isn't a calendar cancels nothing.
+        assert_eq!(
+            with_cancellations(&ann, &empty_ann, "not a calendar\u{0}"),
+            empty_ann
+        );
     }
 
     #[test]
