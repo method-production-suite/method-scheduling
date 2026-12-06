@@ -59,6 +59,13 @@ saying it hasn't been tested by a person yet. The Windows hand checks (the same 
 Linux's, plus SmartScreen on the unsigned installer) wait until the owner says otherwise.
 
 **Decisions** (each with a recommendation; reversible ones are built on it)
+- **Stronger default strip colors**, asked for by a user (issue #4). Recommended yes, not
+  built: the owner picks from [the before and after](research/strip-colors.png). On the usual
+  look (Paper), light takes the colors the Ledger look already has (yellow, blue, green and the
+  banners' purple), dark gets richer ones, and the small gray text on strips goes a shade
+  darker (lighter, in dark) so it stays easy to read. Printed boards keep today's paler colors,
+  and a schedule's own colors (Board > Strip Colors) don't change. Reversible. Until then the
+  Ledger look in Settings is the way to get them.
 - **Breakdown tags from Storyteller** (D253): **decided by the owner** (2026-12-05, through
   MOrg): "Yes, build it (Recommended)". `.mscenes` tags come in with Import Script with Tags,
   and each element keeps its Storyteller id so a rename there renames it here. Files with one
