@@ -66,7 +66,8 @@ What is different:
 Open a sheet by double-clicking its strip on the board, or pick the Breakdown tab. The
 header fields (scene, I/E, set, time of day, pages, location, script day, unit and the
 rest) sit in three tight rows. Pages are typed in eighths the usual way: `1 3/8`, `4/8`,
-or `2` for two pages.
+or `2` for two pages. **Shoot time (hours)** is how long you think the scene takes to
+shoot: `1:30` or `1.5` for an hour and a half.
 
 Each category is a small box. Type a name in a box to add an element; the names already in
 the schedule are offered as you type. Cut, copy and paste move elements between sheets.
@@ -140,6 +141,19 @@ sunset, and each person's own call and wrap), map places for locations with an a
 rest, crew calls (each department's call before or after the company's, set once for every
 shoot day, and in the Day Timeline for one day only), call sheets (printed, saved as a PDF, or as data), schedule locks and a
 suggested strip order.
+
+## Auto-scheduling
+
+Method Schedule can suggest an order for your strips, worked out on your computer by rules
+you can check. It gives a better answer the more it knows:
+
+1. **Hours.** Put each scene's Shoot time on its breakdown sheet.
+2. **Dates.** Set the start date and the days off, and add a red flag for each date
+   someone or something can't work.
+3. **Days.** On the Board tab, choose Break by shoot time and type how long a day is.
+4. **Order.** Plan > Auto-Schedule (Suggest Strip Order) shows the counts before and after.
+   Apply moves the strips, and Undo takes it back. Pin Strips keeps a scene where it is, and
+   Weights says what matters most.
 
 ## Red flags and conflicts
 

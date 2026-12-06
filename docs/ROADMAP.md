@@ -55,7 +55,7 @@ section. Everything else on this page goes ahead without waiting.
 **Deferred (the owner, 2026-10-20)**: "defer windows tests indefinitely. We can do linux ones
 eventually." Windows is still built and tested automatically (the weekly build and every
 release make and test the Windows app and its installer), and its release notes keep
-saying it hasn't been tested by a person yet. The Windows hand checks (the same list as
+saying we haven't checked it by hand (a user runs it, discussion #162). The Windows hand checks (the same list as
 Linux's, plus SmartScreen on the unsigned installer) wait until the owner says otherwise.
 
 **Decisions** (each with a recommendation; reversible ones are built on it)

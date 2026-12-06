@@ -278,7 +278,7 @@ pub const PLAN: &[Entry] = &[
     SEP,
     plain("plan.pin", "Pin Strips"),
     plain("plan.unpin", "Unpin Strips"),
-    plain("plan.suggest", "Suggest Strip Order\u{2026}"),
+    plain("plan.suggest", "Auto-Schedule (Suggest Strip Order)\u{2026}"),
 ];
 
 /// One menu as a browser host draws it.

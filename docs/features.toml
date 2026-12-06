@@ -75,7 +75,7 @@ ref = ["IMP-01", "IMP-03", "IMP-05", "IMP-06", "IMP-07", "IMP-08", "D8", "D12"]
 [[feature]]
 group = "breakdown"
 title = "Breakdown sheets"
-text = "Scenes, I/E, set, time of day, pages, shoot time, synopsis, location and the rest of the header, with the values other sheets use offered as you type."
+text = "Scenes, I/E, set, time of day, pages, how many hours it takes to shoot, synopsis, location and the rest of the header, with the values other sheets use offered as you type."
 status = "have"
 ref = ["BRK-01", "BRK-02", "BRK-05", "BRK-08", "BRK-09", "BRK-10", "BRK-17", "D17"]
 
@@ -438,8 +438,8 @@ ref = ["BYD-05", "D74"]
 
 [[feature]]
 group = "beyond"
-title = "Strip order suggestion"
-text = "Suggest Strip Order tries three orders around your pinned strips and red flags, adds up a cost for each that you can check by hand (actors' work days, location changes within a day, day and night switches, red flag clashes) and suggests the cheapest; when none beats the board, nothing moves."
+title = "Auto-scheduling"
+text = "Auto-Schedule suggests a strip order, with no AI and nothing sent anywhere. It tries three orders around your pinned strips and red flags, adds up a cost for each that you can check by hand (actors' work days, location changes within a day, day and night switches, red flag clashes) and suggests the cheapest; when none beats the board, nothing moves."
 status = "have"
 ref = ["BYD-06", "D75"]
 

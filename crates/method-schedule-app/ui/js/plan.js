@@ -696,9 +696,9 @@ export function planCommands(ctx) {
     }
     const go = await customDialog((close) =>
       box(
-        `Suggest Strip Order: ${dto.sub_board_name}`,
+        `Auto-Schedule: a suggested order for ${dto.sub_board_name}`,
         'pl-sug',
-        el('p', { class: 'modal-message', text: `Three orders are tried: by location then set, by location then day or night then set, and by shared cast; then scenes are swapped while that costs less. The cheapest is suggested (${(dto.weights || []).map((w) => `${w.label.toLowerCase()} costs ${w.value}`).join(', ')}). Day breaks, banners and pinned strips stay where they are. Nothing changes until Apply; Undo takes it back.` }),
+        el('p', { class: 'modal-message', text: `Three orders are tried: by location then set, by location then day or night then set, and by shared cast; then scenes are swapped while that costs less. The cheapest is suggested (${(dto.weights || []).map((w) => `${w.label.toLowerCase()} costs ${w.value}`).join(', ')}). Day breaks, banners and pinned strips stay where they are. To set the days first, choose Break by shoot time on the Board tab. Nothing changes until Apply; Undo takes it back.` }),
         el('p', { class: 'pl-head', text: dto.moved ? `By ${dto.rule}: ${dto.moved} scenes would move, ${dto.pinned} stay put (pinned, omitted or spanning days).` : 'No order tried costs less than the one on the board, so nothing would move.' }),
         el('p', { class: 'modal-message', text: `Costs tried: ${(dto.tried || []).map((t) => `${t.rule} ${t.cost}`).join(' · ')}.` }),
         table(
