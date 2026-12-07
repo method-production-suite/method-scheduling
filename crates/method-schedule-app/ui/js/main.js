@@ -1441,11 +1441,14 @@ function stripText(row) {
 
 /** Set when the page answered a cut, copy or paste event (the context menu checks it). */
 let clipHandled = false;
+/** When the middle button was last let go, with no key pressed since. */
+let middleClick = -Infinity;
 
 function onClipboard(e) {
   const what = e.type;
   if (!canClip(what)) return;
   e.preventDefault();
+  if (what === 'paste' && performance.now() - middleClick < 500) return;
   clipHandled = true;
   const area = clipArea();
   if (what === 'paste') {
@@ -1518,6 +1521,20 @@ function pasteElements() {
   apply(invoke('paste_elements', { sheet: d.id }));
 }
 
+// Linux pastes the text last selected on a middle click. Here any paste puts in the strips or
+// elements last copied, wherever the selection is, so one could change the schedule unmeant.
+// Cancelling the button's release stops it (cancelling the click doesn't); a text field keeps
+// it. One that comes anyway, before a key is pressed, isn't for the schedule.
+document.addEventListener(
+  'mouseup',
+  (e) => {
+    if (e.button !== 1) return;
+    middleClick = performance.now();
+    if (!isTextField(e.target)) e.preventDefault();
+  },
+  true,
+);
+document.addEventListener('keydown', () => (middleClick = -Infinity), true);
 document.addEventListener('copy', onClipboard);
 document.addEventListener('cut', onClipboard);
 document.addEventListener('paste', onClipboard);
