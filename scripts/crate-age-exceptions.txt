@@ -8,5 +8,5 @@
 # - the owner's override starts "owner-approved override", then who approved it and when, and
 #   names its one release, "release vX.Y.Z"; only that tag may ship it.
 # Remove a line once the version is 14 days old.
-cookie 0.18.3   # RUSTSEC-2026-0594 for cookie: private cookie nonces can repeat in processes that fork (through Tauri)
 pin-project-lite 0.2.19   # ages-out 2026-12-16: every earlier version is yanked, so it cannot be pinned back
+serde_json 1.0.157   # RUSTSEC-2026-0650 for serde_json: a crafted file can overflow the stack (and RUSTSEC-2026-0649 for serde_json)
