@@ -941,3 +941,10 @@ test('text on every strip color reads: 4.5 to 1 or better, in every look (entry 
   const dialog = readFileSync(new URL('../ui/js/colors.js', import.meta.url), 'utf8').match(/TONE_HEX = \{([^}]*)\}/)[1];
   for (const [, tone, hex] of dialog.matchAll(/'([a-z-]+)': '(#[0-9a-f]{6})'/g)) assert.equal(hex, light[tone], tone);
 });
+
+test('the panels hold their hidden labels, so one below the window never scrolls the whole page', () => {
+  const css = readFileSync(new URL('../ui/styles.css', import.meta.url), 'utf8');
+  // A hidden label is placed absolutely: without a positioned panel, it is placed on the page.
+  assert.match(css, /^\.visually-hidden \{ position: absolute;/m);
+  assert.match(css, /^\.panels \{[^}]*overflow: auto;[^}]*position: relative;/m);
+});

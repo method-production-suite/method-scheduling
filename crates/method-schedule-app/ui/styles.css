@@ -212,7 +212,9 @@ html, body {
 
 /* The tabs' panels, and the Find panel beside them when it is open. */
 .work { flex: 1; display: flex; min-height: 0; }
-.panels { flex: 1; overflow: auto; min-width: 0; }
+/* Positioned, so a hidden label inside scrolls with it: placed against the page instead, one
+   below the window made the whole page scroll. */
+.panels { flex: 1; overflow: auto; min-width: 0; position: relative; }
 .panel { padding: 6px 10px; }
 
 /* The footer: the status line, the counts and the Autosave switch, one line high always.
