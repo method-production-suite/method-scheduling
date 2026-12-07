@@ -1717,7 +1717,7 @@ License: MIT (offered: MIT OR Apache-2.0). Source: https://github.com/serde-rs/s
 
 Authors: Erick Tryzelaar, David Tolnay
 
-### serde_json 1.0.154
+### serde_json 1.0.157
 
 License: MIT (offered: MIT OR Apache-2.0). Source: https://github.com/serde-rs/json
 

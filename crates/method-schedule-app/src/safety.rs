@@ -1493,6 +1493,25 @@ pub(crate) mod tests {
         fs::remove_dir_all(&dir).unwrap();
     }
 
+    /// RUSTSEC-2026-0650: a file nested past the reader's depth limit through `RawValue` (which
+    /// Tauri turns on, so only the app has it) is refused, not a crash.
+    #[test]
+    fn a_file_nested_to_crash_the_reader_is_refused() {
+        let mut nested = "1".to_string();
+        for _ in 0..12 {
+            let text = format!("{}{nested}{}", "[".repeat(120), "]".repeat(120))
+                .replace('\\', "\\u005c")
+                .replace('"', "\\u0022");
+            nested = format!(r#"{{"$serde_json::private::RawValue":"{text}"}}"#);
+            if nested.len() > 1 << 22 {
+                break;
+            }
+        }
+        let file = format!(r#"{{"format":"method-schedule","version":0,"schedule":{nested}}}"#);
+        assert!(method_schedule_format::from_str(&file).is_err());
+        assert!(method_schedule_format::from_str(&nested).is_err());
+    }
+
     #[test]
     fn recent_labels_tell_same_named_files_apart() {
         let r = RecentFiles {
