@@ -7,7 +7,7 @@
 // The form is built once per sheet and then only refreshed, so a redraw after a commit
 // never moves focus or throws away what is being typed in another field.
 
-import { el, showThumb } from './dom.js';
+import { el, loadThumb, sayOnce } from './dom.js';
 import { customDialog, keepRoom } from './modal.js';
 import { boxHidden, categoryChoices, dragStarted, gridDesign, gridMove, headerMatches, quickAddPlan, semicolonCreate, sheetRows } from './logic.js';
 import { withShortcut } from './shortcuts.js';
@@ -886,31 +886,35 @@ export function createBreakdown(host, actions) {
 
   // ---- Images on the scene (decisions.md, entry 77): thumbnails, Add Image… and ×.
   const imageList = el('span', { class: 'el-images', attrs: { role: 'list', 'aria-label': 'Images of this scene' } });
-  const addImage = el('button', { class: 'btn', text: 'Add Image…', attrs: { type: 'button', id: 'bd-add-image' }, on: { click: () => dto && actions.addImage && commit('quick', () => actions.addImage(dto.id)) } });
+  const addImage = el('button', { class: 'btn', text: 'Add Image…', attrs: { type: 'button', id: 'bd-add-image' }, on: { click: () => dto && actions.addImage && commit('quick', () => actions.addImage(dto.id)).then(redrawImages) } });
   let imagesFor = '';
+  /** After choosing a picture: the same path may now have one to show. */
+  function redrawImages() {
+    imagesFor = '';
+    if (dto) drawImages();
+  }
   function drawImages() {
     const list = dto.images || [];
     const key = `${dto.id}:${list.join('\n')}`;
     if (key === imagesFor) return;
     imagesFor = key;
+    const said = imageList.nextElementSibling;
+    if (said && said.classList.contains('im-again')) said.remove();
     imageList.replaceChildren(
       ...(list.length
         ? list.map((path, i) => {
             const name = path.split(/[\\/]/).pop();
             const thumb = el('span', { class: 'el-thumb', text: 'Loading', attrs: { 'aria-hidden': 'true' } });
-            actions.image(dto.id, i).then(
-              (url) => {
-                if (url) showThumb(thumb, url, name);
-                else {
-                  thumb.textContent = 'Missing';
-                  thumb.title = `No image file at ${path}`;
-                }
-              },
-              () => (thumb.textContent = 'Missing'),
-            );
             const sheetId = dto.id;
             const remove = el('button', { class: 'btn btn-mini', text: '×', title: `Take ${name} off this sheet (the file stays)`, attrs: { type: 'button', 'aria-label': `Take image ${name} off` }, on: { click: () => commit('quick', () => actions.removeImage(sheetId, i)) } });
-            return el('span', { class: 'el-image', title: path, attrs: { role: 'listitem' } }, thumb, el('span', { class: 'el-image-name', text: name }), remove);
+            const item = el('span', { class: 'el-image', title: path, attrs: { role: 'listitem' } }, thumb, el('span', { class: 'el-image-name', text: name }), remove);
+            const choose = () => commit('quick', () => actions.chooseImage(sheetId, i)).then(redrawImages);
+            loadThumb(thumb, path, () => actions.image(dto.id, i), (why) => {
+              item.classList.add('el-image-again');
+              remove.before(el('button', { class: 'btn btn-mini', text: 'Choose Again…', title: why, attrs: { type: 'button', 'aria-label': `Choose ${name} again` }, on: { click: choose } }));
+              sayOnce(imageList, why);
+            });
+            return item;
           })
         : [el('span', { class: 'bd-hint', text: 'None. The schedule keeps only where each image is.' })]),
     );

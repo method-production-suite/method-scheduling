@@ -1401,20 +1401,35 @@ pub fn set_links<R: Runtime>(
 }
 
 /// Shows an Open dialog for an image and adds its path to an element (decision 62: the
-/// path only, never the file). `None` when cancelled.
+/// path only, never the file). With `at`, chooses that image again: the same file shows from
+/// now on on this computer (src/pictures.rs), another takes its place. `None` when cancelled.
 #[tauri::command]
 pub async fn add_element_image<R: Runtime>(
     window: WebviewWindow<R>,
     state: Doc,
+    safety: tauri::State<'_, crate::safety_app::Safety>,
     element: u32,
+    at: Option<usize>,
 ) -> CmdResult<Option<View>> {
-    let doc = state.lock().path().map(PathBuf::from);
+    let (doc, old) = {
+        let s = state.lock();
+        let old = at
+            .map(|at| elements::image_of(s.schedule(), element, at))
+            .transpose()?;
+        (s.path().map(PathBuf::from), old)
+    };
     let Some(path) = elements::pick_image(&window, "Add image", doc.as_deref())? else {
         return Ok(None);
     };
     let stored = elements::stored_image_path(doc.as_deref(), &path);
     let mut s = state.lock();
-    s.edit(|x| elements::add_image(x, element, stored))?;
+    let hidden = safety.pictures.file_for(doc.as_deref(), &stored).is_err();
+    s.edit(|x| match &old {
+        Some(old) => elements::replace_image(x, element, old, stored.clone()),
+        None if hidden && elements::has_image(x, element, &stored) => Ok(()),
+        None => elements::add_image(x, element, stored.clone()),
+    })?;
+    safety.pictures.remember(doc.as_deref(), &stored);
     finish(&window, &s, None).map(Some)
 }
 
@@ -1435,9 +1450,14 @@ pub fn remove_element_image<R: Runtime>(
 }
 
 /// Image `at` of an element as a `data:` URL for its thumbnail, or `None` when the file
-/// is missing or unreadable. Async, and the file is read with the lock let go.
+/// is missing or unreadable (an error when it has to be chosen again). Async, and the file is read with the lock let go.
 #[tauri::command]
-pub async fn element_image(state: Doc, element: u32, at: usize) -> CmdResult<Option<String>> {
+pub async fn element_image(
+    state: Doc,
+    safety: tauri::State<'_, crate::safety_app::Safety>,
+    element: u32,
+    at: usize,
+) -> CmdResult<Option<String>> {
     let (stored, doc) = {
         let s = state.lock();
         (
@@ -1445,7 +1465,7 @@ pub async fn element_image(state: Doc, element: u32, at: usize) -> CmdResult<Opt
             s.path().map(PathBuf::from),
         )
     };
-    Ok(elements::read_image(doc.as_deref(), &stored))
+    elements::read_image(&safety.pictures, doc.as_deref(), &stored)
 }
 
 /// Merges `others` into `survivor` (the page asks which survives).

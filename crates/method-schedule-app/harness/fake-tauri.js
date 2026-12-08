@@ -643,6 +643,9 @@ function sheetDto(sheet, index, order = 'board') {
   };
 }
 
+/** Pictures outside the fake schedule's folder that were chosen again. */
+const fakeChosen = new Set();
+
 function needSheet(m, sheet) {
   const s = sceneOf(m, sheet);
   if (!s) throw 'That sheet is no longer in the schedule.';
@@ -2800,14 +2803,18 @@ const commands = {
     });
     return retroactive ? { ...v, notice: n === 1 ? 'Added its linked elements to 1 sheet.' : `Added its linked elements to ${n} sheets.` } : v;
   },
-  add_element_image: ({ element }) => {
+  add_element_image: ({ element, at }) => {
     // The real command shows a Rust dialog; the fake picks images/<name>-<n>.png.
     if (cancelled()) return null;
     const e = needEl(model, element);
+    if (at !== undefined) {
+      fakeChosen.add(e.images[at]);
+      return edit(() => {});
+    }
     if (e.images.length >= 20) throw 'An element holds at most 20 images.';
     return edit((m) => {
       const x = needEl(m, element);
-      x.images.push(`images/${x.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${x.images.length + 1}.png`);
+      x.images.push(`${x.images.length === 3 ? '/Volumes/Pictures' : 'images'}/${x.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${x.images.length + 1}.png`);
     });
   },
   remove_element_image: ({ element, at }) => {
@@ -2815,9 +2822,13 @@ const commands = {
     return edit((m) => needEl(m, element).images.splice(at, 1));
   },
   // The first image of each element "exists" (a tiny grey square); the third is a type
-  // the page can't draw (it shows the name); the others are missing.
+  // the page can't draw (it shows the name); the fourth is outside the schedule's folder
+  // until it's chosen again; the others are missing.
   element_image: ({ element, at }) => {
     if (!needEl(model, element).images[at]) throw 'That image is no longer on this element.';
+    const path = needEl(model, element).images[at];
+    if (path.startsWith('/') && !fakeChosen.has(path)) throw "This picture is outside the schedule's folder. Choose it again to show it on this computer.";
+    if (fakeChosen.has(path)) return 'data:image/gif;base64,R0lGODlhAQABAIAAAMzMzP///yH5BAAAAAAALAAAAAABAAEAAAICRAEAOw==';
     if (at === 2) return 'data:image/heic;base64,AAAAGGZ0eXBoZWlj';
     return at === 0 ? 'data:image/gif;base64,R0lGODlhAQABAIAAAMzMzP///yH5BAAAAAAALAAAAAABAAEAAAICRAEAOw==' : null;
   },

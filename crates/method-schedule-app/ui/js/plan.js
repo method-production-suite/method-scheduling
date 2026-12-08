@@ -336,10 +336,18 @@ export function planCommands(ctx) {
         const directions = el('textarea', { class: 'pl-directions', attrs: { rows: '3', 'aria-label': `Directions to ${l.name}` } });
         directions.value = l.directions || '';
         const mapName = el('span', { class: 'pl-map-name' });
+        const mapNote = el('span', { class: 'bd-hint', attrs: { role: 'status' } });
         let map = l.map || '';
         const drawMap = () => {
           mapName.textContent = map || 'No map picture';
           removeMap.hidden = !map;
+          // A picture outside the schedule's folder says to choose it again (entry 261).
+          mapNote.textContent = '';
+          if (!map || guideRow.hidden) return;
+          invoke('location_map', { name: l.name }).then(
+            () => {},
+            (e) => (mapNote.textContent = String(e)),
+          );
         };
         const reread = async () => {
           const back = (await invoke('locations_data')).find((x) => x.name === l.name);
@@ -375,13 +383,16 @@ export function planCommands(ctx) {
             el('label', { class: 'pl-guide-line' }, el('span', { text: 'Other offsets' }), own),
             el('label', { class: 'pl-guide-line' }, el('span', { text: 'Address' }), address),
             el('label', { class: 'pl-guide-line' }, el('span', { text: 'Directions' }), directions),
-            el('div', { class: 'pl-guide-line' }, el('span', { text: 'Map' }), mapName, addMap, removeMap, button('Set', setDetails, 'btn btn-mini')),
+            el('div', { class: 'pl-guide-line' }, el('span', { text: 'Map' }), mapName, addMap, removeMap, mapNote, button('Set', setDetails, 'btn btn-mini')),
           ),
         );
         guideRow.hidden = true;
         drawMap();
         const held = l.offsets || l.address || l.directions || l.map;
-        const open = button(held ? 'Details (set)' : 'Details', () => (guideRow.hidden = !guideRow.hidden), 'btn btn-mini');
+        const open = button(held ? 'Details (set)' : 'Details', () => {
+          guideRow.hidden = !guideRow.hidden;
+          drawMap();
+        }, 'btn btn-mini');
         return [el('tr', {}, el('td', { text: l.name }), el('td', { class: 'n', text: String(l.sheets) }), el('td', {}, lat), el('td', {}, lon), el('td', {}, off), el('td', {}, dst), el('td', { class: 'pl-row-actions' }, button('Set', set, 'btn btn-mini'), open)), guideRow];
       }).flat();
       return box(
@@ -972,7 +983,10 @@ export function planCommands(ctx) {
           .filter((p) => p.map)
           .map(async (p) => {
             try {
-              const url = await invoke('location_map', { name: p.name });
+              const url = await invoke('location_map', { name: p.name }).catch(() => {
+                p.map_again = true;
+                return null;
+              });
               if (!url) return;
               const image = new Image();
               image.src = url;
@@ -984,7 +998,10 @@ export function planCommands(ctx) {
           }),
       );
       const r = await printPages((root) => layout(root, callSheetFlows(data), callSheetOpts(data)), { pdf: how === 'pdf', title: callSheetJob(data), subject: 'Call sheet' });
-      if (r && r.file) ctx.say(`Saved ${r.file}.`);
+      const saved = r && r.file ? `Saved ${r.file}.` : '';
+      const again = (data.places || []).filter((p) => p.map_again).map((p) => p.name);
+      if (again.length) ctx.say(`${saved} Left out the map of ${again.join(', ')}: the picture is outside the schedule's folder. Choose it again in Plan > Locations, under Details.`.trim(), true);
+      else if (saved) ctx.say(saved);
     } catch (e) {
       ctx.say(e, true);
     }

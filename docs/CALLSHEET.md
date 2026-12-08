@@ -120,4 +120,5 @@ spreadsheet would run as a formula gets a leading `'` (as every export of ours d
 
 Weather, a map drawn from map data, and sending the sheet to anyone. A map from a map service
 would mean going online, so a location's map is a picture you choose (decision 245).
+One outside the schedule's folder prints as not shown until it's chosen on this computer (decision 261).
 Distribution needs a service and stays out (BYD-03).

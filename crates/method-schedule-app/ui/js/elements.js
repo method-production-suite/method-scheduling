@@ -11,7 +11,7 @@
 // episode, I/E, time of day, script day, sequence): their values with sheets, pages and days, read only. The table sorts by any
 // column (click its heading; again to reverse), for this session only.
 
-import { el, showThumb } from './dom.js';
+import { el, loadThumb, sayOnce } from './dom.js';
 import { showDate } from './dates.js';
 import { confirmDialog, customDialog, errorLine } from './modal.js';
 import { flagDialog, firmness } from './redflags.js';
@@ -378,7 +378,7 @@ export function createElements(host, actions) {
   });
   ed.addImage.addEventListener('click', () => {
     const e = elem();
-    if (e) attempt(() => actions.addImage(e.id));
+    if (e) attempt(() => actions.addImage(e.id)).then(redrawImages);
   });
   ed.editLinks.addEventListener('click', async () => {
     const e = elem();
@@ -867,27 +867,32 @@ export function createElements(host, actions) {
 
   /** The element's images: a thumbnail each (read by Rust from the stored path), its path, and Remove. */
   let imagesFor = '';
+  /** After choosing a picture: the same path may now have one to show. */
+  function redrawImages() {
+    imagesFor = '';
+    const e = elem();
+    if (e) drawImages(e);
+  }
   function drawImages(e) {
     const key = `${e.id}:${e.images.join('\n')}`;
     if (key === imagesFor) return;
     imagesFor = key;
+    const said = ed.images.nextElementSibling;
+    if (said && said.classList.contains('im-again')) said.remove();
     ed.images.replaceChildren(
       ...(e.images.length
         ? e.images.map((path, i) => {
             const name = path.split(/[\\/]/).pop();
             const thumb = el('span', { class: 'el-thumb', text: 'Loading', attrs: { 'aria-hidden': 'true' } });
-            actions.image(e.id, i).then(
-              (url) => {
-                if (url) showThumb(thumb, url, name);
-                else {
-                  thumb.textContent = 'Missing';
-                  thumb.title = `No image file at ${path}`;
-                }
-              },
-              () => (thumb.textContent = 'Missing'),
-            );
             const remove = el('button', { class: 'btn btn-mini', text: '×', title: `Take ${name} off ${e.name} (the file stays)`, attrs: { type: 'button', 'aria-label': `Take image ${name} off` }, on: { click: () => attempt(() => actions.removeImage(e.id, i)) } });
-            return el('span', { class: 'el-image', title: path, attrs: { role: 'listitem' } }, thumb, el('span', { class: 'el-image-name', text: name }), remove);
+            const item = el('span', { class: 'el-image', title: path, attrs: { role: 'listitem' } }, thumb, el('span', { class: 'el-image-name', text: name }), remove);
+            const choose = () => attempt(() => actions.chooseImage(e.id, i)).then(redrawImages);
+            loadThumb(thumb, path, () => actions.image(e.id, i), (why) => {
+              item.classList.add('el-image-again');
+              remove.before(el('button', { class: 'btn btn-mini', text: 'Choose Again…', title: why, attrs: { type: 'button', 'aria-label': `Choose ${name} again` }, on: { click: choose } }));
+              sayOnce(ed.images, why);
+            });
+            return item;
           })
         : [el('span', { class: 'bd-hint', text: 'None. The schedule keeps only where each image is; the files stay beside it.' })]),
     );

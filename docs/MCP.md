@@ -208,7 +208,7 @@ creation order from `offset` (`id`, `scenes`, `int_ext`, `set`, `time_of_day`, `
 `category`, `category_name`, `name`, `board_id`, `board_id_locked`, `exclude_from_board`
 (its own setting), `excluded` (the same since decisions.md entry 120), `rules`, `notes`,
 `properties` (`name`, `value`, the ones with a value), `links` (the elements adding it
-to a sheet adds), `images` (paths, relative to the schedule's folder or absolute),
+to a sheet adds), `images` (paths, relative to the schedule's folder or absolute; never read here),
 `sheets`: how many sheets it is on). `category` (a name) keeps one.
 
 **`days`** `{path, board?, sub_board?}`: `start`, `days` (each `number`, `date`, `eighths`,

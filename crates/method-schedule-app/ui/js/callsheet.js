@@ -78,6 +78,12 @@ function setCell(s) {
   );
 }
 
+/** What prints in place of a map with no picture. */
+export function mapMissing(p) {
+  if (p.map_again) return `Map not shown: ${p.map.split(/[\\/]/).pop()}. Choose it again in Plan > Locations.`;
+  return `Map not found: ${p.map}`;
+}
+
 /** Where a location is: its name and position, then the address, directions and map. */
 function placeRow(p) {
   const position = p.latitude && p.longitude ? `${p.latitude}, ${p.longitude}` : '';
@@ -92,7 +98,7 @@ function placeRow(p) {
         p.address ? el('span', { class: 'cs-sub', text: p.address }) : null,
         p.directions ? el('span', { class: 'cs-sub', text: p.directions }) : null,
         p.map_url ? el('img', { class: 'cs-map', attrs: { src: p.map_url, alt: `Map of ${p.name}` } }) : null,
-        p.map && !p.map_url ? el('span', { class: 'cs-sub muted', text: `Map not found: ${p.map}` }) : null,
+        p.map && !p.map_url ? el('span', { class: 'cs-sub muted', text: mapMissing(p) }) : null,
       ),
     ),
   );
