@@ -72,13 +72,10 @@ Linux's, plus SmartScreen on the unsigned installer) wait until the owner says o
 - **A schedule's own id** (D251): **decided by the owner** (2026-12-05, through MOrg): "Yes,
   add the id (Recommended)". Made on a schedule's first save, new on Save As; calendar exports
   key on it. Files with one don't open in 0.9.0 or earlier.
-- **Pictures outside the schedule's folder** (the wider half of #155): recommended yes, not
-  built, because it changes what a person has to do. #155 (approved and merged 2026-11-20)
-  shows a picture on a network path (`/net`, `/Network`, Windows shares) as missing. The
-  wider rule: a picture whose stored path is outside the schedule's own folder also shows
-  as missing, with its name, until the person picks it again once on this computer, so a
-  schedule from someone else can't make the app read any file it names. The cost: anyone
-  who keeps pictures in a separate folder picks each one again once per computer.
+- **Pictures outside the schedule's folder** (D261, the wider half of #155): **decided by the
+  owner** (2026-12-08, through MOrg): "yes to the other three too". Built, for the release
+  after 0.10.0. A picture outside the schedule's own folder shows as missing, with its name,
+  until the person chooses it again, once per computer.
 - **Revision colors on strips** (D247): built as a small swatch at the start of the strip,
   so the I/E and day or night colors keep their meaning. Reversible.
 - **Moving to the suite's shared updater** (M3): recommended as its own piece of work just

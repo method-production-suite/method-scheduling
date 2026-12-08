@@ -16,6 +16,7 @@
 //! Backups/<path hash>/        the last few versions of one file, as they were on disk
 //!                             before each save replaced them, with source.json
 //! recent.json                 File > Open Recent
+//! pictures.json               pictures chosen from outside a schedule's folder (src/pictures.rs)
 //! settings.json               the Autosave switch
 //! ```
 

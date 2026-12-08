@@ -7,28 +7,38 @@ use std::path::{Path, PathBuf};
 use tauri::{Runtime, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 
+use crate::pictures::Pictures;
+
 pub use method_schedule_session::elements::*;
 
 /// The image a stored path names (an element's or a sheet's) as a `data:` URL for its
-/// thumbnail, or `None`: the page then shows it as missing. Read only when it is a plain
-/// file (not a link: a schedule from elsewhere may name any path) with an image name, of
-/// at most [`MAX_IMAGE_BYTES`], whose bytes are one of the image types [`sniff_image`] knows. Reads
+/// thumbnail, or `None`: the page then shows it as missing. Read only when it is in the
+/// schedule's folder or was chosen on this computer (src/pictures.rs; else an error saying
+/// to choose it again), and a plain file (not a link: a schedule from elsewhere may name any
+/// path) with an image name, of at most [`MAX_IMAGE_BYTES`], whose bytes are one of the image types [`sniff_image`] knows. Reads
 /// the disk, so never under a schedule's lock or on the main thread.
-pub fn read_image(doc: Option<&Path>, stored: &str) -> Option<String> {
-    use std::io::Read;
+pub fn read_image(
+    pictures: &Pictures,
+    doc: Option<&Path>,
+    stored: &str,
+) -> Result<Option<String>, String> {
     // The untitled sample's pictures are carried in the app (M2c).
     if doc.is_none() {
         if let Some(bytes) = crate::session::sample_image(stored) {
-            return image_data_url(bytes);
+            return Ok(image_data_url(bytes));
         }
     }
-    let path = resolve_image_path(doc, stored)?;
-    image_type(&path)?;
-    let meta = std::fs::symlink_metadata(&path).ok()?;
+    let file = pictures.file_for(doc, stored)?;
+    Ok(file.and_then(|f| read_file(&f)))
+}
+
+fn read_file(path: &Path) -> Option<String> {
+    use std::io::Read;
+    let meta = std::fs::symlink_metadata(path).ok()?;
     if !meta.file_type().is_file() || meta.len() > MAX_IMAGE_BYTES {
         return None;
     }
-    let file = std::fs::File::open(&path).ok()?;
+    let file = std::fs::File::open(path).ok()?;
     if !same_file_as(&meta, &file.metadata().ok()?) {
         // Swapped for something else since it was looked at.
         return None;
@@ -146,7 +156,9 @@ mod tests {
             .is_err());
         s.edit(|x| add_image(x, kit, "images/gone.jpg".into()))
             .unwrap();
-        let read = |at| read_image(Some(&doc), &image_of(s.schedule(), kit, at).unwrap());
+        let none = Pictures::default();
+        let read =
+            |at| read_image(&none, Some(&doc), &image_of(s.schedule(), kit, at).unwrap()).unwrap();
         assert_eq!(read(0).unwrap(), "data:image/png;base64,iVBORw0KGgo=");
         assert_eq!(read(1), None);
         assert!(image_of(s.schedule(), kit, 9).is_err());
@@ -167,6 +179,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let doc = dir.join("show.mtsc");
+        let none = Pictures::default();
+        let read_image = |doc, stored| super::read_image(&none, doc, stored).unwrap();
         assert_eq!(sniff_image(b"\x89PNG\r\n\x1a\n...."), Some("image/png"));
         assert_eq!(sniff_image(&[0xFF, 0xD8, 0xFF, 0xE0]), Some("image/jpeg"));
         assert_eq!(sniff_image(b"GIF89a.."), Some("image/gif"));
@@ -230,7 +244,7 @@ mod tests {
         {
             std::os::unix::fs::symlink(dir.join("real.png"), dir.join("link.png")).unwrap();
             assert!(read_image(Some(&doc), "real.png").is_some());
-            assert_eq!(read_image(Some(&doc), "link.png"), None);
+            assert!(super::read_image(&none, Some(&doc), "link.png").is_err());
         }
         // Network shares and devices are never reached (paths that only Windows reads
         // this way; elsewhere they are plain relative names).
