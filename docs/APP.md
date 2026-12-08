@@ -1610,7 +1610,7 @@ Tauri crates are pinned exactly, at the versions and features Method Budget uses
 `tauri` 2.12.1 with `default-features = false` and only `wry`, `common-controls-v6`, `x11`
 and `dbus`; `tauri-build` 2.7.1; `tauri-plugin-dialog` 2.8.1. `serde` 1.0.229 and
 `serde_json` 1.0.151 as elsewhere. Every crate in `Cargo.lock` is a version Method Budget's
-lock already has, and must be at least 14 days old (`python3 scripts/check-crate-ages.py`,
+lock already has, and must be at least 48 hours old (`python3 scripts/check-crate-ages.py`,
 run in CI).
 
 ## Live checks

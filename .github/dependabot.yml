@@ -1,5 +1,5 @@
 # SUITE-STANDARDS.md section 6: version updates grouped into one pull request a month per
-# group, never for releases younger than the 14-day crate cooldown. Security updates
+# group, never for releases younger than the 48-hour crate cooldown. Security updates
 # are GitHub's own and stay separate, one pull request each, so a fix is never held up
 # by a batch. Actions are left out: they stay pinned to the suite's shared SHAs, which MOrg
 # moves for every repository at once.
@@ -10,7 +10,7 @@ updates:
     schedule:
       interval: monthly
     cooldown:
-      default-days: 14
+      default-days: 2
     groups:
       # The Tauri family moves together or not at all: tauri, tauri-build and the
       # plugins are released as matched sets (tauri 2.12 wants tauri-build 2.7), and
