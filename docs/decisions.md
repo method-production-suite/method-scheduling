@@ -6186,3 +6186,15 @@ leaves M1; if the owner wants it, it comes back as a strip height option.
   the new one, the app asks. Only Replace replaces; Cancel, Escape or closing the question leaves
   everything as it was. A name the dialog already asked about isn't asked about twice.
 - Tests: the cases above, and one that reads the code for a Save dialog that skips it.
+
+## 260. A failed update takes back Don't Save (2026-12-07)
+
+- **The bug**: Restart to Update, then Don't Save, turned autosave and recovery copies off for
+  that schedule. When the install failed the app kept running with them off, so later edits
+  could be lost in a crash, or on logging out.
+- **Now** an install that fails (or panics) turns them back on in every window and autosaves at
+  once. At once, because Don't Save removed the recovery copy, and a schedule that was itself
+  recovered would otherwise wait for an edit to get one again.
+- Quit and closing a window need nothing: Cancel never set it, and nothing in the app stops an
+  exit once it has started.
+- Test: `updater::tests::a_failed_install_takes_back_dont_save`.

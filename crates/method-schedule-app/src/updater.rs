@@ -665,6 +665,23 @@ pub fn check_now<R: Runtime>(app: &AppHandle<R>, manual: bool) {
     tell(app, said);
 }
 
+/// Runs `install`. When it fails (or panics) the app goes on running, so the update is ready
+/// for another try and a Don't Save chosen on the way is taken back. The update is made ready
+/// first: another Restart to Update then either starts its own install or is undone here.
+fn installed(
+    machine: &Mutex<Machine>,
+    docs: &crate::docs::Docs,
+    install: impl FnOnce() -> Result<(), String>,
+) -> Result<(), Said> {
+    let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(install));
+    if let Ok(Ok(())) = done {
+        return Ok(());
+    }
+    let said = lock(machine).install_failed();
+    crate::safety_app::discard_cancelled(docs);
+    Err(said)
+}
+
 /// Installs the ready update and starts the app again. Runs on a thread of its own.
 fn install_and_restart<R: Runtime>(app: &AppHandle<R>) {
     let updates = app.state::<Updates>();
@@ -673,15 +690,20 @@ fn install_and_restart<R: Runtime>(app: &AppHandle<R>) {
     }
     tell(app, None);
     let pending = lock(&updates.pending).take();
-    let result = match &pending {
-        Some((update, bytes)) => update.install(bytes).map_err(|e| e.to_string()),
-        None => Err("the update is gone".to_string()),
-    };
+    let result = installed(
+        &updates.machine,
+        &app.state::<crate::docs::Docs>(),
+        || match &pending {
+            Some((update, bytes)) => update.install(bytes).map_err(|e| e.to_string()),
+            None => Err("the update is gone".to_string()),
+        },
+    );
     match result {
         Ok(()) => app.restart(),
-        Err(_) => {
+        Err(said) => {
             *lock(&updates.pending) = pending;
-            let said = lock(&updates.machine).install_failed();
+            // Now, not at the next edit: Don't Save removed the recovery copies.
+            crate::safety_app::autosave_now(app, true);
             tell(app, Some(said));
         }
     }
@@ -776,6 +798,78 @@ mod tests {
 
     const ENDPOINT: &str =
         "https://github.com/method-production-suite/method-scheduling/releases/latest/download/latest.json";
+
+    /// Restart to Update, Don't Save in every window, then an install that doesn't
+    /// complete: the schedules are still open, so their work is kept safe again.
+    #[test]
+    fn a_failed_install_takes_back_dont_save() {
+        use crate::docs::Docs;
+        use crate::safety_app::{autosave, discard_all, leaving, open_recovery, Autosaved, Safety};
+        use method_schedule_session::clock;
+        type Install = fn() -> Result<(), String>;
+
+        fn rename(state: &crate::app::AppState, title: &str) {
+            let edit = |x: &mut method_schedule_core::Schedule| {
+                x.title = title.into();
+                Ok(())
+            };
+            state.lock().edit(edit).unwrap();
+        }
+
+        let failures: [Install; 2] = [|| Err("no room".into()), || panic!("the installer broke")];
+        for (i, install) in failures.into_iter().enumerate() {
+            let dir = crate::safety::tests::temp_dir(&format!("failed-install-{i}"));
+            // A schedule recovered from an earlier crash, not edited since.
+            {
+                let crashed = Safety::new(Some(&dir));
+                let state = crate::app::AppState::default();
+                rename(&state, "Recovered");
+                leaving(&state, &crashed);
+            }
+            let safety = Safety::new(Some(&dir));
+            let docs = Docs::default();
+            let (edited, recovered) = (docs.get("main"), docs.get("doc-2"));
+            rename(&edited, "Edited");
+            let key = safety.recovery_list()[0].key.clone();
+            open_recovery(&recovered, &safety, &key).unwrap();
+
+            discard_all(&edited, &safety);
+            discard_all(&recovered, &safety);
+            let machine = Mutex::new(Machine::default());
+            lock(&machine).phase = Phase::Installing {
+                version: "9.0.0".into(),
+            };
+            assert!(installed(&machine, &docs, install).is_err());
+            assert!(lock(&machine).is_ready(), "it can be tried again");
+            // What install_and_restart does next, without waiting for an edit.
+            for state in [&edited, &recovered] {
+                assert_eq!(
+                    autosave(state, &safety, clock::mono_ms(), true),
+                    Autosaved::Recovery
+                );
+            }
+            // The app dies here: the next run offers both.
+            safety.close();
+            let mut kept: Vec<String> = Safety::new(Some(&dir))
+                .recovery_list()
+                .into_iter()
+                .map(|e| e.title)
+                .collect();
+            kept.sort();
+            assert_eq!(kept, ["Edited", "Recovered"]);
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+    }
+
+    /// An install that completes restarts the app: Don't Save stands.
+    #[test]
+    fn a_finished_install_keeps_dont_save() {
+        let docs = crate::docs::Docs::default();
+        docs.get("main").set_discarded(true);
+        let machine = Mutex::new(Machine::default());
+        assert!(installed(&machine, &docs, || Ok(())).is_ok());
+        assert!(docs.get("main").discarded());
+    }
 
     #[test]
     fn automatic_checks_are_quiet() {

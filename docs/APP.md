@@ -912,7 +912,9 @@ the dialog showed; if the file changed again meanwhile, it says so and changes n
 in the data folder's `Recovery/` (0700 folder, 0600 files on macOS and Linux): the schedule
 file and a small `.json` beside it (original path, title, time). A copy is deleted when the
 schedule is saved, when Undo takes it back to the saved state, when it is replaced by New
-or Open, and when you close or quit and choose Don't Save. Quitting without the guard
+or Open, and when you close or quit and choose Don't Save. If Restart to Update then can't
+install, the schedules stay open and their unsaved changes are kept safe again at once
+(decisions.md, entry 260). Quitting without the guard
 (logging out, the system quitting the app) keeps the changes: into the file with Autosave
 on, else into a recovery copy. Each running copy of the app holds an exclusive lock on a
 small `owner-*.lock` file in `Recovery/`, so a second copy never offers the first one's
