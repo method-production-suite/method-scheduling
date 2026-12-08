@@ -377,6 +377,15 @@ pub fn discard_all(state: &AppState, safety: &Safety) {
     safety.remove_recovery(&mut s);
 }
 
+/// The exit Don't Save was chosen for didn't happen (Restart to Update couldn't install,
+/// src/updater.rs): the schedules are still open, so autosave and recovery copies take up
+/// again.
+pub fn discard_cancelled(docs: &crate::docs::Docs) {
+    for (_, state) in docs.all() {
+        state.set_discarded(false);
+    }
+}
+
 /// The app is exiting. Changes the user didn't throw away are kept (into the file with
 /// Autosave on, else a recovery copy), so an exit the guard didn't see (logging out, the
 /// system quitting the app) loses nothing. A clean schedule leaves no recovery copy.
