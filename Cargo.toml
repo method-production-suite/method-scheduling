@@ -18,7 +18,7 @@ version = "0.10.0"
 license = "MIT OR Apache-2.0"
 
 # Every third-party crate is pinned to one exact version, here and only here (each crate
-# says `{ workspace = true }`), so a bump edits one line. Crate ages: at least 14 days
+# says `{ workspace = true }`), so a bump edits one line. Crate ages: at least 48 hours
 # (scripts/check-crate-ages.py).
 [workspace.dependencies]
 serde = { version = "=1.0.229", features = ["derive"] }

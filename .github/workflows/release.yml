@@ -110,7 +110,7 @@ jobs:
           # must read the one being built, its Cargo.lock above all.
           git checkout --quiet --detach "$commit"
           { echo "tag=$tag"; echo "ref=$commit"; echo "version=$version"; echo "rehearsal=false"; } >> "$GITHUB_OUTPUT"
-      - name: Every crate in the lock is at least 14 days old, apart from security fixes
+      - name: Every crate in the lock is at least 48 hours old, apart from security fixes
         # SUITE-STANDARDS.md section 6: the whole Cargo.lock of the commit this run builds,
         # before anything is built or a signing key is in reach (every other job needs this
         # one). main may list a young crate in scripts/crate-age-exceptions.txt while it ages

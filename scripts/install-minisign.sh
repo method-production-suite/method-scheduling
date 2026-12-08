@@ -7,7 +7,7 @@
 #
 # To move to a new version: download the release's Linux archive and its .minisig, check them
 # with `minisign -Vm FILE -P RWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3` (the key
-# on minisign's own page), check the release is at least 14 days old (SUITE-STANDARDS.md
+# on minisign's own page), check the release is at least 48 hours old (SUITE-STANDARDS.md
 # section 6), and change VERSION and SHA below together.
 set -euo pipefail
 

@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   cooldown:
-    # Fails a pull request that adds crates published less than 14 days ago, and a push
+    # Fails a pull request that adds crates published less than 48 hours ago, and a push
     # to main when any crate in the lock is that young (crate-ages.yml also checks the
     # whole lock weekly, for anything that slipped in).
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
