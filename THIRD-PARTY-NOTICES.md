@@ -1687,7 +1687,7 @@ License: MIT (offered: MIT OR Apache-2.0). Source: https://github.com/dtolnay/se
 
 Authors: David Tolnay
 
-### serde 1.0.229
+### serde 1.0.230
 
 License: MIT (offered: MIT OR Apache-2.0). Source: https://github.com/serde-rs/serde
 
@@ -1699,13 +1699,13 @@ License: MIT (offered: MIT OR Apache-2.0). Source: https://github.com/dtolnay/se
 
 Authors: David Tolnay
 
-### serde_core 1.0.229
+### serde_core 1.0.230
 
 License: MIT (offered: MIT OR Apache-2.0). Source: https://github.com/serde-rs/serde
 
 Authors: Erick Tryzelaar, David Tolnay
 
-### serde_derive 1.0.229
+### serde_derive 1.0.230
 
 License: MIT (offered: MIT OR Apache-2.0). Source: https://github.com/serde-rs/serde
 
