@@ -566,7 +566,12 @@ fn notice_client(hosts: Vec<String>) -> Result<reqwest::Client, String> {
     // As the plugin does before its own: without a provider, building a client panics, and a
     // check would die on its thread without a word.
     if rustls::crypto::CryptoProvider::get_default().is_none() {
-        let _ = rustls::crypto::ring::default_provider().install_default();
+        // rustls 0.23.48 deprecates ring because it has no post-quantum key
+        // exchange. It works as before; its successor, aws-lc, brings a C
+        // library to build on every platform, so moving is a change of its own.
+        #[allow(deprecated)]
+        let provider = rustls::crypto::ring::default_provider();
+        let _ = provider.install_default();
     }
     reqwest::Client::builder()
         .user_agent("Method-Schedule")
