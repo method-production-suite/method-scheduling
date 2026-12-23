@@ -973,6 +973,13 @@ const images = createImages($('images-pane'), {
   elementImage: (element, at) => invoke('element_image', { element, at }),
 });
 
+/** A picture being chosen: once it is, the images pane reads its pictures again. */
+async function chosen(pending) {
+  const view = await pending;
+  if (view) images.forget();
+  return view;
+}
+
 /** The images pane: the focused scene's sheet, its images and its elements'. */
 async function refreshImages() {
   // Beside the breakdown, the sheet it shows; beside the board, the focused scene's.
@@ -1025,7 +1032,8 @@ const elements = createElements($('elements'), {
   setPropertyLines: (category, at, multiLine) => command(invoke('set_property_multi_line', { category, at, multi_line: multiLine }), () => elementsShown),
   setProperty: (element, name, value) => command(invoke('set_property_value', { element, name, value }), () => elementsShown),
   setLinks: (element, links, retroactive) => command(invoke('set_links', { element, links, retroactive }), () => elementsShown),
-  addImage: (element) => command(invoke('add_element_image', { element }), () => elementsShown),
+  addImage: (element) => command(chosen(invoke('add_element_image', { element })), () => elementsShown),
+  chooseImage: (element, at) => command(chosen(invoke('add_element_image', { element, at })), () => elementsShown),
   removeImage: (element, at) => command(invoke('remove_element_image', { element, at }), () => elementsShown),
   image: (element, at) => invoke('element_image', { element, at }),
   days: (element) => invoke('element_days', { sub_board: state.subBoard, element }),
@@ -1275,7 +1283,8 @@ const breakdown = createBreakdown($('breakdown'), {
   newEvent: (dto) => newEventFor(dto.groups.flatMap((g) => g.elements.map((e) => e.id)), dto.date || null),
   order: (order) => setSheetOrder(order),
   image: (sheet, at) => invoke('sheet_image', { sheet, at }),
-  addImage: (sheet) => command(invoke('add_sheet_image', { sheet })),
+  addImage: (sheet) => command(chosen(invoke('add_sheet_image', { sheet }))),
+  chooseImage: (sheet, at) => command(chosen(invoke('add_sheet_image', { sheet, at }))),
   removeImage: (sheet, at) => command(invoke('remove_sheet_image', { sheet, at })),
 });
 

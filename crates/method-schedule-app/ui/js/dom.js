@@ -56,6 +56,35 @@ export function showThumb(box, url, name) {
   box.replaceChildren(img);
 }
 
+/**
+ * Fills `box` with the picture `load` resolves with. Without one it says Missing. A refusal
+ * is a picture to choose again (one outside the schedule's folder, decisions.md, entry 261):
+ * `again` gets what to say, if the box is still on the page.
+ */
+export function loadThumb(box, path, load, again) {
+  const name = path.split(/[\\/]/).pop();
+  load().then(
+    (url) => {
+      if (url) showThumb(box, url, name);
+      else {
+        box.textContent = 'Missing';
+        box.title = `No image file at ${path}`;
+      }
+    },
+    (e) => {
+      box.textContent = 'Missing';
+      box.title = String(e);
+      if (box.isConnected) again(String(e));
+    },
+  );
+}
+
+/** Says once, after `node`, why a picture there is missing. */
+export function sayOnce(node, text) {
+  const next = node.nextElementSibling;
+  if (!next || !next.classList.contains('im-again')) node.after(el('span', { class: 'bd-hint im-again', text }));
+}
+
 export function $(id) {
   return document.getElementById(id);
 }

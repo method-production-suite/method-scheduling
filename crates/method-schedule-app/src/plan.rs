@@ -347,6 +347,7 @@ pub fn set_location_guide<R: Runtime>(
 pub async fn add_location_map<R: Runtime>(
     window: WebviewWindow<R>,
     state: Doc,
+    safety: tauri::State<'_, crate::safety_app::Safety>,
     name: String,
 ) -> CmdResult<Option<View>> {
     let doc = state.lock().path().map(std::path::PathBuf::from);
@@ -356,7 +357,8 @@ pub async fn add_location_map<R: Runtime>(
     };
     let stored = crate::elements::stored_image_path(doc.as_deref(), &path);
     let mut s = state.lock();
-    s.edit(|x| method_schedule_session::plan::set_guide_map(x, &name, Some(stored)))?;
+    s.edit(|x| method_schedule_session::plan::set_guide_map(x, &name, Some(stored.clone())))?;
+    safety.pictures.remember(doc.as_deref(), &stored);
     finish(&window, &s, None).map(Some)
 }
 
@@ -375,9 +377,13 @@ pub fn remove_location_map<R: Runtime>(
 }
 
 /// A location's map picture as a `data:` URL, or `None` with no map or when the file is
-/// missing or unreadable. Async, and the file is read with the lock let go.
+/// missing or unreadable (an error when it has to be chosen again). Async, and the file is read with the lock let go.
 #[tauri::command]
-pub async fn location_map(state: Doc, name: String) -> CmdResult<Option<String>> {
+pub async fn location_map(
+    state: Doc,
+    safety: tauri::State<'_, crate::safety_app::Safety>,
+    name: String,
+) -> CmdResult<Option<String>> {
     let (stored, doc) = {
         let s = state.lock();
         let stored = s
@@ -387,7 +393,10 @@ pub async fn location_map(state: Doc, name: String) -> CmdResult<Option<String>>
             .and_then(|g| g.map.clone());
         (stored, s.path().map(std::path::PathBuf::from))
     };
-    Ok(stored.and_then(|m| crate::elements::read_image(doc.as_deref(), &m)))
+    match stored {
+        Some(m) => crate::elements::read_image(&safety.pictures, doc.as_deref(), &m),
+        None => Ok(None),
+    }
 }
 
 #[tauri::command]

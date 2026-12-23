@@ -6198,3 +6198,25 @@ leaves M1; if the owner wants it, it comes back as a strip height option.
 - Quit and closing a window need nothing: Cancel never set it, and nothing in the app stops an
   exit once it has started.
 - Test: `updater::tests::a_failed_install_takes_back_dont_save`.
+
+## 261. A picture outside the schedule's folder is chosen again, once per computer (2026-12-08)
+
+- **Why**: a schedule can come from anyone and name any path. #155 kept the app off network
+  folders; the owner approved the wider rule.
+- **The rule**: a picture is read when it's in the schedule's own folder or one under it, with
+  no link on the way, or when a person chose it in an Open dialog on this computer. Any other
+  shows as Missing with its name, and isn't looked at: not even whether it exists.
+- **Remembered** in `pictures.json` in the app's data folder, by whole path, so one choice
+  covers every schedule and place that names it, and Save As. Never in a schedule: no format
+  change. The file really chosen is kept too, so a link changed later leads nowhere new.
+- **A schedule never saved** has no folder, so only chosen pictures show. Choosing one there
+  is remembered, so it still shows once the schedule is saved.
+- **The stored path stays** until the person does something. Choose Again with the same file
+  changes nothing in the schedule; another file takes its place, as one undo step. Add Image
+  on a picture that's there and not shown counts as choosing it again.
+- **Where**: the Elements and Breakdown tabs, the images pane, Plan > Locations, and the
+  printed or PDF call sheet, which says what to do in the map's place. The command line, MCP
+  and exports only pass paths on; a path they set isn't a choice. The browser host reads no
+  files.
+- Tests: `pictures::tests` (both sides of the folder, `..`, links, unsaved, Save As, a moved
+  folder, two copies of the app) and the sheet images' (choosing again and undo).

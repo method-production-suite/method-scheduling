@@ -10,7 +10,7 @@ use method_schedule_core::model::SheetId;
 use method_schedule_core::Schedule;
 
 use crate::board::EditResult;
-use crate::elements::{image_type, MAX_IMAGES};
+use crate::elements::{image_type, replace_in, MAX_IMAGES};
 
 fn sheet_id(s: &Schedule, sheet: u32) -> EditResult<SheetId> {
     s.sheet(SheetId(sheet))
@@ -33,6 +33,19 @@ pub fn add_image(s: &mut Schedule, sheet: u32, stored: String) -> EditResult {
     }
     h.images.push(stored);
     Ok(())
+}
+
+/// Whether a sheet already has the image stored as `stored`.
+pub fn has_image(s: &Schedule, sheet: u32, stored: &str) -> bool {
+    s.sheet(SheetId(sheet))
+        .is_some_and(|h| h.images.iter().any(|i| i == stored))
+}
+
+/// Puts `stored` in the place of a sheet's image `old`, as an element's is replaced.
+pub fn replace_image(s: &mut Schedule, sheet: u32, old: &str, stored: String) -> EditResult {
+    let id = sheet_id(s, sheet)?;
+    let h = s.sheet_mut(id).expect("checked above");
+    replace_in(&mut h.images, old, stored, "sheet")
 }
 
 /// Takes image `at` off a sheet. The file itself is never touched.

@@ -485,6 +485,37 @@ pub fn add_image(s: &mut Schedule, element: u32, stored: String) -> EditResult {
     Ok(())
 }
 
+/// Whether an element already has the image stored as `stored`.
+pub fn has_image(s: &Schedule, element: u32, stored: &str) -> bool {
+    element_id(s, element)
+        .ok()
+        .and_then(|id| s.element(id))
+        .is_some_and(|e| e.images.iter().any(|i| i == stored))
+}
+
+/// Puts `stored` in the place of an element's image `old`, chosen again in a Rust dialog.
+/// The same path changes nothing.
+pub fn replace_image(s: &mut Schedule, element: u32, old: &str, stored: String) -> EditResult {
+    let id = element_id(s, element)?;
+    let e = s.element_mut(id).expect("checked above");
+    replace_in(&mut e.images, old, stored, "element")
+}
+
+/// [`replace_image`] on an element's or a sheet's list.
+pub fn replace_in(images: &mut [String], old: &str, stored: String, what: &str) -> EditResult {
+    if image_type(Path::new(&stored)).is_none() {
+        return Err("Choose a PNG, JPEG, GIF, WebP, TIFF, HEIC or BMP image.".into());
+    }
+    let Some(at) = images.iter().position(|i| i == old) else {
+        return Err(format!("That image is no longer on this {what}."));
+    };
+    if stored != old && images.contains(&stored) {
+        return Err(format!("That image is already on this {what}."));
+    }
+    images[at] = stored;
+    Ok(())
+}
+
 /// Takes image `at` off an element. The file itself is never touched.
 pub fn remove_image(s: &mut Schedule, element: u32, at: usize) -> EditResult {
     let id = element_id(s, element)?;

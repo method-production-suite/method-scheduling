@@ -31,6 +31,7 @@ mod moved_tests;
 pub mod outside;
 #[cfg(target_os = "macos")]
 mod pdf_mac;
+pub mod pictures;
 pub mod plan;
 pub mod reports;
 pub mod reportsetup;

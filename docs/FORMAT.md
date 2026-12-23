@@ -415,8 +415,9 @@ small and diffs stay readable. The app stores a path relative to the schedule fi
 when the image is inside that folder (or a folder under it), and the absolute path
 otherwise; keep a production's images in a folder next to its schedule (for example
 `images/`) and the paths survive moving or sharing the whole folder. A path whose file is
-missing is kept and shown as missing; nothing is ever copied into or out of the schedule
-file.
+missing is kept and shown as missing. So is one outside the schedule's folder until a person
+chooses it on that computer (decisions.md, entry 261); nothing in the file can stand in for
+that. Nothing is ever copied into or out of the schedule file.
 
 ### Rules
 

@@ -57,6 +57,8 @@ pub struct Safety {
     settings_file: Option<PathBuf>,
     settings: Mutex<Settings>,
     recent: Mutex<RecentFiles>,
+    /// The pictures chosen on this computer from outside a schedule's folder.
+    pub pictures: crate::pictures::Pictures,
     /// Held while writing or removing recovery copies, saving and replacing the session.
     writer: Mutex<()>,
     /// A file the system asked us to open, waiting for the page.
@@ -89,6 +91,7 @@ impl Safety {
             settings_file,
             settings: Mutex::new(settings),
             recent: Mutex::new(RecentFiles::load(dir.map(|d| d.join("recent.json")))),
+            pictures: crate::pictures::Pictures::load(dir.map(|d| d.join("pictures.json"))),
             writer: Mutex::new(()),
             pending_open: Mutex::new(None),
             pending_sample: Mutex::new(false),

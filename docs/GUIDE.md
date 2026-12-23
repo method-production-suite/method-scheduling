@@ -270,4 +270,8 @@ never a real one) and **Licenses and Notices**.
   undo.
 - A file that is locked or read-only is never written over. The app says so and keeps a
   recovery copy; Save As puts your work somewhere else.
+- **Pictures**: keep them in the schedule's folder, or a folder inside it. A picture anywhere
+  else shows as Missing, so a schedule someone sends you can't open files on your computer.
+  **Choose Again** beside its name (for a map, **Plan > Locations > Details > Choose
+  Picture**) shows it. You do that once for each picture on each computer.
 - **File > Open Recent** lists the last ten schedules.

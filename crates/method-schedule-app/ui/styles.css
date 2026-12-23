@@ -714,6 +714,9 @@ table.el-table { width: 100%; min-width: 0; }
 .el-table td.el-conflict { color: var(--error); font-weight: 600; }
 .el-images { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
 .el-image { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 3px; padding: 1px 2px 1px 1px; max-width: 220px; }
+/* With Choose Again beside its name. */
+.el-image-again { max-width: 320px; }
+.im-again { display: block; }
 .el-thumb { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; padding: 0 2px; box-sizing: border-box; height: 32px; font-size: 11px; color: var(--muted); background: var(--day-head); overflow: hidden; }
 .el-thumb img { width: 32px; height: 32px; object-fit: cover; }
 .el-image-name { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }

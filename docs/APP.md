@@ -379,8 +379,8 @@ flag on KIT for 2027-03-02 marks scene 3, that date and KIT's cell.
     hold six, five and the rest.
     **Decimal time** in the head shows the shoot time as decimal hours (`1.50`); `1.5` and
     `1:30` can both be typed whichever is shown. **Images** under the fields: Add Image…
-    (a Rust Open dialog, the path kept as an element's is), thumbnails, × to take one off
-    (decisions.md, entries 77 and 81). Synopsis and
+    (a Rust Open dialog, the path kept as an element's is), thumbnails, × to take one off,
+    Choose Again… as on the Elements tab (decisions.md, entries 77, 81 and 261). Synopsis and
     Comments are one line high and grow when dragged. Scenes, I/E, set, time of day, pages as whole pages plus eighths (eighths of 8 or more roll into
     pages: 0 + 11/8 is 1 3/8), shoot time as `h:mm` (24:00 at most), screen time as `m:ss`, sunrise and
     sunset as 24-hour `hh:mm`, synopsis, location, script pages, script day, unit,
@@ -468,7 +468,8 @@ flag on KIT for 2027-03-02 marks scene 3, that date and KIT's cell.
     with it whenever it is added to a sheet; optionally add them to every sheet that has
     it now), **Images** with **Add Image…** (a Rust Open dialog; the schedule keeps the
     path, relative to the schedule's folder when the image is inside it, and shows a
-    thumbnail Rust reads; × takes an image off, the file stays), **New Event…** (the event
+    thumbnail Rust reads; × takes an image off, the file stays; one outside the folder that
+    wasn't chosen on this computer says Missing, with **Choose Again…**, entry 261), **New Event…** (the event
     editor with this element picked, saved to the sub-board's calendar), and **Days and
     dates on** the sub-board: every date of its day out of days row with the shoot day,
     the code and what it means. A date it works that one of its red flags rules out has the
@@ -1290,9 +1291,9 @@ differs from the one last saved, so undoing back to the saved state is clean.
 | `move_property`, `delete_property` | `category`, `at`, `to`; `category`, `at` | the view |
 | `set_property_value` | `element`, `name`, `value` (empty clears it) | the view |
 | `set_links` | `element`, `links` (element ids), `retroactive` | the view, with a notice when `retroactive` |
-| `add_element_image` | `element`; shows an Open dialog | the view, or null when cancelled |
+| `add_element_image` | `element`, `at` (optional: choose that image again); shows an Open dialog | the view, or null when cancelled |
 | `remove_element_image` | `element`, `at` | the view |
-| `element_image` | `element`, `at` | a `data:` URL of the image (PNG, JPEG, GIF, WebP, TIFF, HEIC or BMP by its bytes, 8 MB at most), or null when the file is missing, a link, a network share or not an image; read off the main thread |
+| `element_image` | `element`, `at` | a `data:` URL of the image (PNG, JPEG, GIF, WebP, TIFF, HEIC or BMP by its bytes, 8 MB at most), or null when the file is missing, a network share or not an image; an error when it's outside the schedule's folder and wasn't chosen on this computer (entry 261); read off the main thread |
 | `set_quantity` | `sheet`, `element`, `count` (as typed), `daily` | the view |
 | `add_category` | `name` | the view, with `category` naming the new one |
 | `set_category_field` | `category`, `field` (`name`, `auto_board_id`, `exclude_from_board`, `daily_quantity`, `holds`, `drops`, `min_drop_gap`), `value` | the view |
@@ -1365,7 +1366,7 @@ differs from the one last saved, so undoing back to the saved state is clean.
 | `set_order_weights` | `values`: cast day, location change, day and night switch, red flag clash, hour past the long day; empty for the defaults | the view (decisions.md, entry 246) |
 | `set_location_guide`, `remove_location_map` | `name`, `address`, `directions`; `name` | the view (decisions.md, entry 245) |
 | `add_location_map` | `name`; shows an Open dialog (the browser host takes `file`) | the view, or null when cancelled |
-| `location_map` | `name` | the picture as a `data:` URL, or null with none or when its file is missing |
+| `location_map` | `name` | the picture as a `data:` URL, or null with none or when its file is missing; refused as `element_image` is |
 | `rest_data`, `set_turnaround` | `board`; `category`, `value` | `{turnarounds: [{category, name, minimum}], short, unchecked}`; the view |
 | `crew_data`, `set_crew_call` | none; `department`, `value` (`-1:30`, `0`, `+0:15`; empty removes it) | `[{department, offset, words}]`; the view (decision 242) |
 | `locks_data`, `lock_schedule`, `delete_lock`, `drift_data` | `board`; `board`, `name`; `name`; `name` | `[{name, made, scenes}]`; the view; the view; `{lock, actors: [{name, board_id, before, after, added, dropped, moved}], unchanged}` |
@@ -1513,7 +1514,9 @@ untrusted (a schedule or a script is data from anywhere).
   `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`.
   `data:` images are allowed for the thumbnails of element and sheet images: Rust reads
   the file at a path the schedule stores (put there by a Rust Open dialog, never by the
-  page; a schedule from elsewhere may name any path, so only plain files of 8 MB or less
+  page; a schedule from elsewhere may name any path, so only files in the schedule's
+  folder, reached by no link, or chosen in that dialog on this computer (`pictures.json` in
+  the data folder, src/pictures.rs, entry 261), and of those only plain files of 8 MB or less
   whose first bytes are a PNG, JPEG, GIF, WebP, TIFF, HEIC or BMP image are read, never a link, a network
   share or a device path) and hands the page a `data:` URL; an image can't run script,
   and the page has no way to send it anywhere.
@@ -1566,8 +1569,8 @@ untrusted (a schedule or a script is data from anywhere).
   A file to merge from is kept in Rust and named by a token; a merge base is a backup
   named by its file name, which must be one the backups folder lists for this schedule,
   or `disk`, the schedule's own file.
-- **The data folder is private.** Recovery copies, backups, `settings.json` and
-  `recent.json` are written atomically, readable only by the user (0700 folders, 0600
+- **The data folder is private.** Recovery copies, backups, `settings.json`,
+  `pictures.json` and `recent.json` are written atomically, readable only by the user (0700 folders, 0600
   files on Unix). A recovered schedule goes through the same strict reader and
   `Schedule::check` as any file. Saves write a temporary file next to the
   target, flush it and rename it into place (and flush the folder on Unix), so a failed

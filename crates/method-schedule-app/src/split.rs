@@ -6,9 +6,10 @@
 use crate::app::{finish, CmdResult};
 use crate::docs::Doc;
 use crate::elements::{pick_image, read_image, stored_image_path};
+use crate::safety_app::Safety;
 use crate::view::{BoardDto, View};
 use std::path::PathBuf;
-use tauri::{Runtime, WebviewWindow};
+use tauri::{Runtime, State, WebviewWindow};
 
 pub use method_schedule_session::split::*;
 
@@ -20,20 +21,33 @@ pub fn board_view(state: Doc, board: u32) -> CmdResult<BoardDto> {
 }
 
 /// Shows an Open dialog for an image and adds its path to a sheet, as an element's
-/// images are added. `None` when cancelled.
+/// images are added. With `at`, chooses that image again: the same file shows from now on
+/// on this computer (src/pictures.rs), another takes its place. `None` when cancelled.
 #[tauri::command]
 pub async fn add_sheet_image<R: Runtime>(
     window: WebviewWindow<R>,
     state: Doc,
+    safety: State<'_, Safety>,
     sheet: u32,
+    at: Option<usize>,
 ) -> CmdResult<Option<View>> {
-    let doc = state.lock().path().map(PathBuf::from);
+    let (doc, old) = {
+        let s = state.lock();
+        let old = at.map(|at| image_of(s.schedule(), sheet, at)).transpose()?;
+        (s.path().map(PathBuf::from), old)
+    };
     let Some(path) = pick_image(&window, "Add image to the sheet", doc.as_deref())? else {
         return Ok(None);
     };
     let stored = stored_image_path(doc.as_deref(), &path);
     let mut s = state.lock();
-    s.edit(|x| add_image(x, sheet, stored))?;
+    let hidden = safety.pictures.file_for(doc.as_deref(), &stored).is_err();
+    s.edit(|x| match &old {
+        Some(old) => replace_image(x, sheet, old, stored.clone()),
+        None if hidden && has_image(x, sheet, &stored) => Ok(()),
+        None => add_image(x, sheet, stored.clone()),
+    })?;
+    safety.pictures.remember(doc.as_deref(), &stored);
     finish(&window, &s, None).map(Some)
 }
 
@@ -54,9 +68,14 @@ pub fn remove_sheet_image<R: Runtime>(
 }
 
 /// Image `at` of a sheet as a `data:` URL for its thumbnail, or `None` when the file is
-/// missing or unreadable. Async, and the file is read with the lock let go.
+/// missing or unreadable (an error when it has to be chosen again). Async, and the file is read with the lock let go.
 #[tauri::command]
-pub async fn sheet_image(state: Doc, sheet: u32, at: usize) -> CmdResult<Option<String>> {
+pub async fn sheet_image(
+    state: Doc,
+    safety: State<'_, Safety>,
+    sheet: u32,
+    at: usize,
+) -> CmdResult<Option<String>> {
     let (stored, doc) = {
         let s = state.lock();
         (
@@ -64,7 +83,7 @@ pub async fn sheet_image(state: Doc, sheet: u32, at: usize) -> CmdResult<Option<
             s.path().map(PathBuf::from),
         )
     };
-    Ok(read_image(doc.as_deref(), &stored))
+    read_image(&safety.pictures, doc.as_deref(), &stored)
 }
 
 #[cfg(test)]
@@ -115,13 +134,37 @@ mod tests {
             x.sheet(SheetId(sheet)).unwrap().images,
             ["images/loft.png", "images/gone.jpg"]
         );
-        let read = |doc: Option<&Path>, at| read_image(doc, &image_of(x, sheet, at).unwrap());
+        let none = crate::pictures::Pictures::default();
+        let read = |doc: Option<&Path>, at| {
+            read_image(&none, doc, &image_of(x, sheet, at).unwrap()).unwrap()
+        };
         let url = read(Some(&doc), 0).unwrap();
         assert!(url.starts_with("data:image/png;base64,"), "{url}");
         assert_eq!(read(Some(&doc), 1), None);
         // Never saved: a relative path can't be found.
         assert_eq!(read(None, 0), None);
         assert!(image_of(x, sheet, 5).is_err());
+        // Chosen again: the same file changes nothing, so nothing to undo or save; another
+        // takes its place, and undo brings the stored path back.
+        let mut t = Session::with_schedule(s.schedule().clone(), None);
+        t.edit(|x| replace_image(x, sheet, "images/gone.jpg", "images/gone.jpg".into()))
+            .unwrap();
+        assert!(!t.undo());
+        t.edit(|x| replace_image(x, sheet, "images/gone.jpg", "/pics/new.jpg".into()))
+            .unwrap();
+        let list = |t: &Session| t.schedule().sheet(SheetId(sheet)).unwrap().images.clone();
+        assert_eq!(list(&t), ["images/loft.png", "/pics/new.jpg"]);
+        assert!(t.undo());
+        assert_eq!(list(&t), ["images/loft.png", "images/gone.jpg"]);
+        for (old, new) in [
+            ("images/other.jpg", "/pics/new.jpg"),
+            ("images/gone.jpg", "images/loft.png"),
+            ("images/gone.jpg", "/pics/new.txt"),
+        ] {
+            assert!(t
+                .edit(|x| replace_image(x, sheet, old, new.into()))
+                .is_err());
+        }
         s.edit(|x| remove_image(x, sheet, 0)).unwrap();
         assert_eq!(
             s.schedule().sheet(SheetId(sheet)).unwrap().images,
