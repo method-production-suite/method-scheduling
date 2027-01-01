@@ -27,12 +27,12 @@ tauri-build = { version = "=2.7.2", features = [] }
 tauri = { version = "=2.12.2", default-features = false, features = ["wry", "common-controls-v6", "x11", "dbus"] }
 tauri-plugin-dialog = "=2.8.4"
 tauri-plugin-updater = { version = "=2.14.1", default-features = false, features = ["rustls-tls"] }
-reqwest = { version = "=0.13.5", default-features = false }
+reqwest = { version = "=0.13.6", default-features = false }
 semver = "=1.0.28"
-rustls = { version = "=0.23.48", default-features = false, features = ["ring"] }
+rustls = { version = "=0.23.49", default-features = false, features = ["ring"] }
 wasm-bindgen = "=0.2.128"
 js-sys = "=0.3.105"
-chrono = { version = "=0.4.45", default-features = false, features = ["std"] }
+chrono = { version = "=0.4.46", default-features = false, features = ["std"] }
 # method-libs, pinned by full commit; every method-libs crate on the same rev.
 method-ical = { git = "https://github.com/method-production-suite/method-libs", rev = "5afe7271b55fbdc3f5257825523464b1915124fc" }
 method-csv = { git = "https://github.com/method-production-suite/method-libs", rev = "5afe7271b55fbdc3f5257825523464b1915124fc" }
